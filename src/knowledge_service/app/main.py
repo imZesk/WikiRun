@@ -1,4 +1,5 @@
-"""knowledge_service: Wikipedia articles (pinned, sanitised, link-rewritten) for the race."""
+"""knowledge_service: Wikipedia articles (pinned, sanitised, link-rewritten), link validation, Wikidata candidate
+pool, render-verified challenge generation and practice hints."""
 
 from __future__ import annotations
 
@@ -15,10 +16,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from app.challenge.challenge_generator import challenge_generator
 from app.config import get_settings
 from app.db import get_engine, init_engine
+from app.hints.hint_service import grounding_builder, hint_service
 from app.logging_setup import configure_logging
 from app.models import create_schema
+from app.routers.internal_router import internal_router
 from app.wiki.article_service import article_service
 from app.wiki.wikipedia_client import wikipedia_client
 
@@ -35,7 +39,7 @@ http_error_names = {
 }
 
 
-def _prepare_database(attempts: int = 15, delay_s: float = 2.0) -> None:
+def _prepare_database(seed_enabled: bool, attempts: int = 15, delay_s: float = 2.0) -> None:
     for attempt in range(1, attempts + 1):
         try:
             create_schema(get_engine())
@@ -45,10 +49,19 @@ def _prepare_database(attempts: int = 15, delay_s: float = 2.0) -> None:
                 raise
             logger.warning("database_not_ready", extra={"attempt": attempt, "error": error.__class__.__name__})
             time.sleep(delay_s)
+    if seed_enabled:
+        from app.seed.seed_loader import ensure_candidate_pool, ensure_verified_pairs
+
+        snapshot_id = ensure_candidate_pool()
+        pair_count = ensure_verified_pairs()
+        logger.info("seed_ready", extra={"candidate_snapshot_id": snapshot_id, "seed_pairs": pair_count})
 
 
 def create_app(
     database_url: str | None = None,
+    seed_enabled: bool | None = None,
+    scheduler_enabled: bool | None = None,
+    hints: hint_service | None = None,
     wiki: wikipedia_client | None = None,
 ) -> FastAPI:
     settings = get_settings()
@@ -69,26 +82,62 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_engine(database_url or settings.knowledge_db_url)
-        await run_in_threadpool(_prepare_database)
+        await run_in_threadpool(_prepare_database, settings.seed_enabled if seed_enabled is None else seed_enabled)
+        scheduler = None
+        if settings.import_schedule_enabled if scheduler_enabled is None else scheduler_enabled:
+            from app.scheduler import build_scheduler
+
+            pregenerator = (
+                challenge_generator(articles, timeout_s=300.0, request_budget_size=100, max_pair_attempts=10)
+                if settings.pregenerate_daily_enabled
+                else None
+            )
+            scheduler = build_scheduler(
+                articles,
+                settings.import_cron_hour,
+                settings.import_cron_minute,
+                settings.article_retention_days,
+                pregenerator,
+                settings.pregenerate_hour,
+                settings.pregenerate_minute,
+            )
+            scheduler.start()
+            threading.Thread(target=client.probe, name="wikipedia_probe", daemon=True).start()
+            logger.info(
+                "scheduler_started",
+                extra={"hour_utc": settings.import_cron_hour, "minute_utc": settings.import_cron_minute},
+            )
         logger.info(
-            "knowledge_service_started", extra={"wiki_lang": client.lang}
+            "knowledge_service_started", extra={"llm_hints": app.state.hint_service.llm_enabled, "wiki_lang": client.lang}
         )
         try:
             yield
         finally:
+            if scheduler is not None:
+                scheduler.shutdown(wait=False)
             get_engine().dispose()
 
     app = FastAPI(
         title="WikiRun knowledge_service",
-        version="0.1.0",
-        description="Private service: pinned + sanitised Wikipedia articles with race links.",
+        version="2.0.0",
+        description="Private service: pinned + sanitised Wikipedia articles with race links, link validation, "
+        "redirects, summaries, Wikidata candidate pool, render-verified challenge generation (bidirectional BFS) "
+        "and practice hints (DeepSeek LLM with heuristic fallback).",
         lifespan=lifespan,
     )
     app.state.articles = articles
-
-    @app.get("/internal/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok", "service": "knowledge_service"}
+    app.state.generator = challenge_generator(
+        articles,
+        settings.generate_timeout_s,
+        settings.generate_request_budget,
+        settings.generate_max_pair_attempts,
+        live_for_practice=settings.practice_live_generation,
+    )
+    app.state.grounding = grounding_builder(articles)
+    app.state.hint_service = hints or hint_service(
+        settings.deepseek_api_key, settings.llm_model, settings.llm_timeout_s, base_url=settings.llm_base_url
+    )
+    app.include_router(internal_router)
 
     @app.middleware("http")
     async def request_logging(request: Request, call_next):  # noqa: ANN001, ANN202
