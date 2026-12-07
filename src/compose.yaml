@@ -1,0 +1,61 @@
+# WikiRun - local stack.
+# Usage (from src/): cp .env.example .env && docker compose up --build
+# Private (no published ports): knowledge_service:8000, postgres:5432
+
+name: wikirun
+
+x-env_file: &env_file
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  postgres:
+    image: postgres:16
+    <<: *env_file
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wikirun}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wikirun_dev_password}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init_databases.sql:/docker-entrypoint-initdb.d/01_init_databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d knowledge_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [backend_net]
+    restart: unless-stopped
+
+  knowledge_service:
+    build: ./knowledge_service
+    <<: *env_file
+    environment:
+      KNOWLEDGE_DB_URL: ${KNOWLEDGE_DB_URL:-postgresql://wikirun:wikirun_dev_password@postgres:5432/knowledge_db}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+      WIKI_LANG: ${WIKI_LANG:-en}
+      WIKIPEDIA_API_BASE_URL: ${WIKIPEDIA_API_BASE_URL:-}
+      GENERATE_TIMEOUT_S: ${GENERATE_TIMEOUT_S:-20}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/internal/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks: [backend_net]
+    restart: unless-stopped
+
+networks:
+  # private tier. Not marked "internal: true" because knowledge_service needs outbound access to
+  # Wikipedia, Wikidata SPARQL and the DeepSeek API; isolation comes from publishing no ports.
+  backend_net: {}
+
+volumes:
+  postgres_data: {}
