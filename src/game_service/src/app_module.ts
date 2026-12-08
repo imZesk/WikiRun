@@ -10,7 +10,9 @@ import { config_module } from './config/config_module.js';
 import { build_database_options } from './database/database_options.js';
 import { health_controller } from './health/health_controller.js';
 import { knowledge_module } from './knowledge/knowledge_module.js';
+import { leaderboard_module } from './leaderboard/leaderboard_module.js';
 import { outbox_module } from './outbox/outbox_module.js';
+import { replays_module } from './replays/replays_module.js';
 import { users_module } from './users/users_module.js';
 
 @Module({
@@ -28,6 +30,8 @@ import { users_module } from './users/users_module.js';
     auth_module,
     challenges_module,
     attempts_module,
+    leaderboard_module,
+    replays_module,
     users_module,
   ],
   controllers: [health_controller],
