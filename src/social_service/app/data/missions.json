@@ -1,0 +1,21 @@
+{
+ "daily_count": 3,
+ "weekly_count": 1,
+ "daily": [
+  {"id": "finish_daily", "title": "Finish today's daily", "description": "Complete today's daily race (win or run out of time).", "metric": "daily_completed", "target": 1, "xp": 40},
+  {"id": "win_daily", "title": "Win today's daily", "description": "Reach the target of today's daily race.", "metric": "daily_won", "target": 1, "xp": 60},
+  {"id": "practice_win_5_clicks", "title": "Efficient practice", "description": "Win a practice race in 5 clicks or fewer.", "metric": "practice_win_max_5_hops", "target": 1, "xp": 50},
+  {"id": "win_no_hints", "title": "No help needed", "description": "Win a race without using a hint.", "metric": "win_no_hints", "target": 1, "xp": 40},
+  {"id": "win_under_90s", "title": "Against the clock", "description": "Reach the target in under 90 seconds.", "metric": "win_under_90s", "target": 1, "xp": 50},
+  {"id": "play_3_practice", "title": "Warm-up laps", "description": "Play 3 practice races.", "metric": "practice_played", "target": 3, "xp": 40},
+  {"id": "visit_country", "title": "Tourist", "description": "Visit an article about a country during a race.", "metric": "visited_country", "target": 1, "xp": 30},
+  {"id": "follow_player", "title": "Make a friend", "description": "Follow a new player.", "metric": "followed", "target": 1, "xp": 30},
+  {"id": "clicks_25", "title": "Explorer", "description": "Click 25 links across your races today.", "metric": "clicks", "target": 25, "xp": 40}
+ ],
+ "weekly": [
+  {"id": "weekly_daily_5", "title": "Five-day week", "description": "Complete the daily on 5 different days this week.", "metric": "daily_completed", "target": 5, "xp": 200},
+  {"id": "weekly_win_7", "title": "Seven wins", "description": "Win 7 races (daily or practice) this week.", "metric": "wins", "target": 7, "xp": 200},
+  {"id": "weekly_practice_10", "title": "Training block", "description": "Play 10 practice races this week.", "metric": "practice_played", "target": 10, "xp": 150},
+  {"id": "weekly_follow_3", "title": "Networking", "description": "Follow 3 new players this week.", "metric": "followed", "target": 3, "xp": 120}
+ ]
+}

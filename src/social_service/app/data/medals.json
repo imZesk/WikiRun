@@ -1,0 +1,20 @@
+{
+ "icon_base_url": "/medals/",
+ "country_flag_url": "/flags/countries/4x3/{code}.svg",
+ "country_flag_square_url": "/flags/countries/1x1/{code}.svg",
+ "region_flag_url": "/flags/regions/es/{code}.svg",
+ "static_medals": [
+  {"medal_id": "verified", "kind": "verified", "label": "Verified", "icon": "verified"},
+  {"medal_id": "level", "kind": "level", "label": "Level", "icon": "level_novice"},
+  {"medal_id": "flame_3", "kind": "streak", "label": "3-day streak", "icon": "streak_flame_3", "threshold": 3},
+  {"medal_id": "flame_7", "kind": "streak", "label": "7-day streak", "icon": "streak_flame_7", "threshold": 7},
+  {"medal_id": "flame_30", "kind": "streak", "label": "30-day streak", "icon": "streak_flame_30", "threshold": 30},
+  {"medal_id": "flame_100", "kind": "streak", "label": "100-day streak", "icon": "streak_flame_100", "threshold": 100}
+ ],
+ "icon_files": ["verified", "level_novice", "level_adept", "level_expert", "level_master", "streak_flame_3", "streak_flame_7",
+                "streak_flame_30", "streak_flame_100", "achievement_bronze", "achievement_silver", "achievement_gold", "achievement_locked"],
+ "accent_palette": {
+  "blue": "#3b82f6", "sky": "#0ea5e9", "teal": "#14b8a6", "green": "#22c55e", "lime": "#84cc16", "amber": "#f59e0b",
+  "orange": "#f97316", "red": "#ef4444", "rose": "#f43f5e", "pink": "#ec4899", "violet": "#8b5cf6", "indigo": "#6366f1", "slate": "#64748b"
+ }
+}

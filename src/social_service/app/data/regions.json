@@ -1,0 +1,21 @@
+[
+ {"code": "ES-AN", "name": "Andalucía", "kind": "autonomous_community"},
+ {"code": "ES-AR", "name": "Aragón", "kind": "autonomous_community"},
+ {"code": "ES-AS", "name": "Asturias", "kind": "autonomous_community"},
+ {"code": "ES-IB", "name": "Illes Balears", "kind": "autonomous_community"},
+ {"code": "ES-CN", "name": "Canarias", "kind": "autonomous_community"},
+ {"code": "ES-CB", "name": "Cantabria", "kind": "autonomous_community"},
+ {"code": "ES-CL", "name": "Castilla y León", "kind": "autonomous_community"},
+ {"code": "ES-CM", "name": "Castilla-La Mancha", "kind": "autonomous_community"},
+ {"code": "ES-CT", "name": "Catalunya", "kind": "autonomous_community"},
+ {"code": "ES-EX", "name": "Extremadura", "kind": "autonomous_community"},
+ {"code": "ES-GA", "name": "Galicia", "kind": "autonomous_community"},
+ {"code": "ES-MD", "name": "Comunidad de Madrid", "kind": "autonomous_community"},
+ {"code": "ES-MC", "name": "Región de Murcia", "kind": "autonomous_community"},
+ {"code": "ES-NC", "name": "Navarra", "kind": "autonomous_community"},
+ {"code": "ES-PV", "name": "País Vasco", "kind": "autonomous_community"},
+ {"code": "ES-RI", "name": "La Rioja", "kind": "autonomous_community"},
+ {"code": "ES-VC", "name": "Comunitat Valenciana", "kind": "autonomous_community"},
+ {"code": "ES-CE", "name": "Ceuta", "kind": "autonomous_city"},
+ {"code": "ES-ML", "name": "Melilla", "kind": "autonomous_city"}
+]

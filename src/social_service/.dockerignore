@@ -1,0 +1,15 @@
+.venv
+venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+tests
+requirements_dev.txt
+pytest.ini
+.env
+.env.*
+README.md
+Dockerfile
+.dockerignore
+media
