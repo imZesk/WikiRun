@@ -1,7 +1,7 @@
-# WikiRun - local stack.
+# WikiRun - complete system.
 # Usage (from src/): cp .env.example .env && docker compose up --build
 # Public: gateway http://localhost:3000/api (docs at /api/docs)
-# Private (no published ports): game_service:3001, knowledge_service:8000, postgres:5432
+# Private (no published ports): game_service:3001, knowledge_service:8000, social_service:8100, postgres:5432
 
 name: wikirun
 
@@ -22,7 +22,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init_databases.sql:/docker-entrypoint-initdb.d/01_init_databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d knowledge_db && pg_isready -U $${POSTGRES_USER} -d game_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d knowledge_db && pg_isready -U $${POSTGRES_USER} -d game_db && pg_isready -U $${POSTGRES_USER} -d social_db"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -39,6 +39,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
       WIKI_LANG: ${WIKI_LANG:-en}
+      # base urls are overridable so the outage drill in scripts/e2e_smoke.sh can cut Wikipedia egress
       WIKIPEDIA_API_BASE_URL: ${WIKIPEDIA_API_BASE_URL:-}
       GENERATE_TIMEOUT_S: ${GENERATE_TIMEOUT_S:-20}
     depends_on:
@@ -65,6 +66,10 @@ services:
       WIKI_LANG: ${WIKI_LANG:-en}
       KNOWLEDGE_ARTICLE_TIMEOUT_MS: ${KNOWLEDGE_ARTICLE_TIMEOUT_MS:-20000}
       KNOWLEDGE_GENERATE_TIMEOUT_MS: ${KNOWLEDGE_GENERATE_TIMEOUT_MS:-60000}
+      # outbox dispatcher -> social_service POST /internal/events (no depends_on: the outbox retries with backoff)
+      SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social_service:8100}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      SOCIAL_EVENTS_TIMEOUT_MS: ${SOCIAL_EVENTS_TIMEOUT_MS:-5000}
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,6 +84,31 @@ services:
     networks: [backend_net]
     restart: unless-stopped
 
+  social_service:
+    build: ./social_service
+    <<: *env_file
+    environment:
+      SOCIAL_DB_URL: ${SOCIAL_DB_URL:-postgresql://wikirun:wikirun_dev_password@postgres:5432/social_db}
+      MEDIA_DIR: /data/media
+      VERIFIED_NICKNAMES: ${VERIFIED_NICKNAMES:-marco}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      SOCIAL_ADMIN_TOKEN: ${SOCIAL_ADMIN_TOKEN:-}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-3145728}
+    volumes:
+      # avatars and banners (served publicly only through gateway GET /media/{file})
+      - social_media:/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8100/internal/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [backend_net]
+    restart: unless-stopped
+
   gateway:
     build: ./gateway
     <<: *env_file
@@ -87,14 +117,19 @@ services:
       GAME_SERVICE_URL: ${GAME_SERVICE_URL:-http://game_service:3001}
       KNOWLEDGE_SERVICE_URL: ${KNOWLEDGE_SERVICE_URL:-http://knowledge_service:8000}
       JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret}
-      # per-client budget; login/register keep their own strict bucket
+      # v3 pages fire ~10 API calls each (profile, achievements, heatmap, feed...), so the per-client budget is 600/min;
+      # login/register keep their own strict bucket.
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
       AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
       # first daily request may wait for challenge generation (BFS against Wikipedia)
       UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:-65000}
       MAX_UPSTREAM_RESPONSE_BYTES: ${MAX_UPSTREAM_RESPONSE_BYTES:-8388608}
+      SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social_service:8100}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
     depends_on:
       game_service:
+        condition: service_healthy
+      social_service:
         condition: service_healthy
       knowledge_service:
         condition: service_healthy
@@ -112,10 +147,11 @@ services:
 networks:
   # public tier: only the gateway publishes a port
   edge_net: {}
-  # private tier: gateway, game_service, knowledge_service, postgres.
+  # private tier: gateway, game_service, knowledge_service, social_service, postgres.
   # Not marked "internal: true" because knowledge_service needs outbound access to
   # Wikipedia, Wikidata SPARQL and the DeepSeek API; isolation comes from publishing no ports.
   backend_net: {}
 
 volumes:
   postgres_data: {}
+  social_media: {}
