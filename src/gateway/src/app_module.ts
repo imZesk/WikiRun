@@ -13,6 +13,14 @@ import {
   replays_controller,
   users_controller,
 } from './controllers/game_controllers.js';
+import { media_controller } from './controllers/media_controller.js';
+import {
+  catalog_controller,
+  leaderboards_controller,
+  me_controller,
+  profiles_controller,
+  social_controller,
+} from './controllers/social_controllers.js';
 import { health_controller } from './health/health_controller.js';
 import { proxy_service } from './proxy/proxy_service.js';
 import { rate_limit_guard } from './rate_limit/rate_limit_guard.js';
@@ -26,6 +34,12 @@ import { rate_limit_guard } from './rate_limit/rate_limit_guard.js';
     leaderboard_controller,
     replays_controller,
     users_controller,
+    profiles_controller,
+    me_controller,
+    catalog_controller,
+    social_controller,
+    leaderboards_controller,
+    media_controller,
     health_controller,
   ],
   providers: [

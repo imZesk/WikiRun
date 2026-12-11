@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
@@ -47,7 +47,8 @@ export function configure_app(app: NestExpressApplication): INestApplication {
     maxAge: 600,
   });
 
-  app.setGlobalPrefix(API_PREFIX);
+  // /media/{file} (avatars, banners) lives outside /api so nginx can proxy /media straight through
+  app.setGlobalPrefix(API_PREFIX, { exclude: [{ path: 'media/:file', method: RequestMethod.GET }] });
   // validates the documented DTOs early; the original body is forwarded untouched
   app.useGlobalPipes(new ValidationPipe({ transform: false, whitelist: false, stopAtFirstError: false }));
 
@@ -56,9 +57,10 @@ export function configure_app(app: NestExpressApplication): INestApplication {
     .setDescription(
       'Public REST API of WikiRun, a race through real English Wikipedia articles: start on one article and reach the target by clicking links inside the article body. All JSON fields are snake_case. ' +
         'Protected routes require `Authorization: Bearer <access_token>` (HS256 JWT from /api/auth/register or /api/auth/login). ' +
-        'Errors always use {status_code, error, message}.',
+        'Social layer (profiles, follows, stats, streaks, achievements, missions, medals, leaderboards, geo) is served by social_service behind the same JWT check. ' +
+        'Avatars and banners are public at /media/{file}. Errors always use {status_code, error, message}.',
     )
-    .setVersion('1.0.0')
+    .setVersion('3.0.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
     .addServer('/', 'This gateway')
     .build();
