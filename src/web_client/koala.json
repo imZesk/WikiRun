@@ -1,0 +1,737 @@
+{
+  "$comment": "Written by the koalaui CLI. Tracks installed items so `koalaui update` never overwrites your edits.",
+  "items": {
+    "accordion": {
+      "hash": "846869cf077d6c46",
+      "files": {
+        "components/ui/accordion/accordion.tsx": "ee463bc988c12986",
+        "components/ui/accordion/index.ts": "71f987ebcd5192dd"
+      }
+    },
+    "activity-feed": {
+      "hash": "a0bed6c043759061",
+      "files": {
+        "components/ui/activity-feed/activity-feed.tsx": "f780e374334c8c05",
+        "components/ui/activity-feed/index.ts": "13c15fbba11a66f1"
+      }
+    },
+    "agent": {
+      "hash": "c61559c5dd444553",
+      "files": {
+        "lib/agent.ts": "3538778b20d04594"
+      }
+    },
+    "alert": {
+      "hash": "4ecb2d479f957252",
+      "files": {
+        "components/ui/alert/alert.tsx": "e1fdefda422f3867",
+        "components/ui/alert/index.ts": "7f1ecfdddfb6bb05"
+      }
+    },
+    "animated-label": {
+      "hash": "c40c326c75de7c39",
+      "files": {
+        "components/ui/animated-label/animated-label.tsx": "4aba842cdd8bccd1",
+        "components/ui/animated-label/index.ts": "ba65c595fc1f1a6e"
+      }
+    },
+    "animated-number": {
+      "hash": "142d6171002afbc4",
+      "files": {
+        "components/ui/animated-number/animated-number.tsx": "2f96d35366c551da",
+        "components/ui/animated-number/index.ts": "bdb89e2616dc6f6e"
+      }
+    },
+    "auth-form": {
+      "hash": "7b5fb0e765ff0f79",
+      "files": {
+        "components/ui/auth-form/auth-form.tsx": "e06f074dcf66904a",
+        "components/ui/auth-form/index.ts": "9d9d3508809135ec"
+      }
+    },
+    "avatar": {
+      "hash": "0fbd6890418544a0",
+      "files": {
+        "components/ui/avatar/avatar.tsx": "eea2c5585c4c6914",
+        "components/ui/avatar/index.ts": "22fc5605992fa1c3"
+      }
+    },
+    "avatar-group": {
+      "hash": "ed274ee35e7af619",
+      "files": {
+        "components/ui/avatar-group/avatar-group.tsx": "850d8f0c45be77a1",
+        "components/ui/avatar-group/index.ts": "5be44c11501e6691"
+      }
+    },
+    "badge": {
+      "hash": "6ccf219bef5c2883",
+      "files": {
+        "components/ui/badge/badge-motion.tsx": "4a01eaaaff6b4851",
+        "components/ui/badge/badge.tsx": "b5275f15c8ec6eeb",
+        "components/ui/badge/color.ts": "bfdf58a5c37355f7",
+        "components/ui/badge/index.ts": "3bea8cab0dbb0d56"
+      }
+    },
+    "badge-group": {
+      "hash": "2a91085d9e052d61",
+      "files": {
+        "components/ui/badge-group/badge-group.tsx": "5d06fd0d5c3a895f",
+        "components/ui/badge-group/index.ts": "096066aefa3a5c66"
+      }
+    },
+    "brand-logos": {
+      "hash": "b364edaab8138995",
+      "files": {
+        "lib/brand-logos.tsx": "e822a7704ade1a08"
+      }
+    },
+    "button": {
+      "hash": "1f4b3d644219183d",
+      "files": {
+        "components/ui/button/button-variants.ts": "a166dc35e904f95b",
+        "components/ui/button/button.tsx": "c0798fe3bf1b3e87",
+        "components/ui/button/index.ts": "42feacdc3fc4f10c",
+        "components/ui/button/social-button.tsx": "71ddbd1141d0220f",
+        "components/ui/button/social-logos.tsx": "a62ef7f7921f293a",
+        "components/ui/button/split-button.tsx": "2e10c163c45b0461"
+      }
+    },
+    "button-group": {
+      "hash": "2fc43db6e264871e",
+      "files": {
+        "components/ui/button-group/button-group.tsx": "ae13e4fea0ff4324",
+        "components/ui/button-group/index.ts": "cc6f4d0b83682b5d"
+      }
+    },
+    "card": {
+      "hash": "2b6888de3764477a",
+      "files": {
+        "components/ui/card/card.tsx": "0ba3a9643c106c47",
+        "components/ui/card/index.ts": "eec38cd0d3aef424"
+      }
+    },
+    "chart": {
+      "hash": "6b5dab03b7757e54",
+      "files": {
+        "components/ui/chart/bar-list.tsx": "84a2ad9ec1c56a7a",
+        "components/ui/chart/category-bar.tsx": "8f0630218b4ee75c",
+        "components/ui/chart/chart-bars-horizontal.tsx": "03d5395bed032048",
+        "components/ui/chart/chart-dumbbell.tsx": "e46e06ff6b03635e",
+        "components/ui/chart/chart-scatter.tsx": "87b0b48778291b7f",
+        "components/ui/chart/chart.tsx": "48cbb3756ec0df9e",
+        "components/ui/chart/index.ts": "d7955c679a82993a",
+        "components/ui/chart/radial-meter.tsx": "6b36eb32afa68506",
+        "components/ui/chart/tracker.tsx": "f1a6c43dc38484e3"
+      }
+    },
+    "checkbox": {
+      "hash": "b50bf6e0356cabef",
+      "files": {
+        "components/ui/checkbox/checkbox.tsx": "462e88886070d6b3",
+        "components/ui/checkbox/index.ts": "6848d4d38a3b9d9e"
+      }
+    },
+    "chip": {
+      "hash": "7f4705e10b8c3096",
+      "files": {
+        "components/ui/chip/chip.tsx": "9bfaad5d1112db02",
+        "components/ui/chip/index.ts": "1217abecfc6cf868"
+      }
+    },
+    "chip-group": {
+      "hash": "65ed79c607c2179d",
+      "files": {
+        "components/ui/chip-group/chip-group.tsx": "b3da7ac6a97f374b",
+        "components/ui/chip-group/index.ts": "2dc8e7eb7b85d09e"
+      }
+    },
+    "collapsible": {
+      "hash": "e1f997ec0e456667",
+      "files": {
+        "components/ui/collapsible/collapsible.tsx": "1a3a67152664f12d",
+        "components/ui/collapsible/index.ts": "6c2b2dc89f134e03"
+      }
+    },
+    "combobox": {
+      "hash": "fadb19f28964fd4f",
+      "files": {
+        "components/ui/combobox/combobox.tsx": "7f5bf2408a1659ac",
+        "components/ui/combobox/index.ts": "a329ef250d345bf0"
+      }
+    },
+    "controllable": {
+      "hash": "f9e427912b12b884",
+      "files": {
+        "lib/controllable.ts": "55871837b30a6cbe"
+      }
+    },
+    "create-context": {
+      "hash": "4ad0ca054bd30352",
+      "files": {
+        "lib/create-context.tsx": "141112a328cfaacc"
+      }
+    },
+    "cta-section-7": {
+      "hash": "67402a27b6a771ee",
+      "files": {
+        "components/sections/cta-section-7/cta-section-7.tsx": "6fd0f598ec1b68d4",
+        "components/sections/cta-section-7/index.ts": "3422779f41f103a8"
+      }
+    },
+    "data-table": {
+      "hash": "629269549df62f66",
+      "files": {
+        "components/ui/data-table/data-table-empty.tsx": "41a2743bce85da50",
+        "components/ui/data-table/data-table-faceted-filter.tsx": "1636bfc6c962e74b",
+        "components/ui/data-table/data-table-reorder.tsx": "2aa171e2d1a3ca24",
+        "components/ui/data-table/data-table-selection-bar.tsx": "d81cf642c6a9f3a2",
+        "components/ui/data-table/data-table-tabs.tsx": "72e1e7d0e2467af5",
+        "components/ui/data-table/data-table-toolbar.tsx": "d5dd098f24b4f6eb",
+        "components/ui/data-table/data-table-view-options.tsx": "c0a89555c7221607",
+        "components/ui/data-table/data-table.tsx": "1b081b532efae5f9",
+        "components/ui/data-table/index.ts": "a024863d5d5d8ab8"
+      }
+    },
+    "density": {
+      "hash": "fa83d2ae2d177776",
+      "files": {
+        "lib/density.tsx": "edb294a06fb7cab7"
+      }
+    },
+    "description-list": {
+      "hash": "7340fc8ee459c613",
+      "files": {
+        "components/ui/description-list/description-list.tsx": "8b9f301ad8e867bd",
+        "components/ui/description-list/index.ts": "891e6c14420e3835"
+      }
+    },
+    "dialog": {
+      "hash": "eda68f74e5f18c9b",
+      "files": {
+        "components/ui/dialog/dialog.tsx": "8aa16a24903fc985",
+        "components/ui/dialog/index.ts": "01c50fe5c3016856"
+      }
+    },
+    "disclosure": {
+      "hash": "0b5c82f2e0448bc8",
+      "files": {
+        "lib/disclosure.ts": "f5f84fc9cb7acdef"
+      }
+    },
+    "divider": {
+      "hash": "398f0c4ea97f84e6",
+      "files": {
+        "components/ui/divider/divider.tsx": "0e932dfcbb8d19fa",
+        "components/ui/divider/index.ts": "88b1be107262ad2c"
+      }
+    },
+    "drag-scroll": {
+      "hash": "b49173e7be3e136e",
+      "files": {
+        "lib/drag-scroll.ts": "2892a512ebed1cf1"
+      }
+    },
+    "drawer": {
+      "hash": "983235fcfc80114b",
+      "files": {
+        "components/ui/drawer/drawer.tsx": "4fc7fff80beb7577",
+        "components/ui/drawer/index.ts": "6dd26e662e44f5f6"
+      }
+    },
+    "dropdown-menu": {
+      "hash": "1a88ef43dc5c7399",
+      "files": {
+        "components/ui/dropdown-menu/dropdown-menu.tsx": "c2af361bed36dee5",
+        "components/ui/dropdown-menu/index.ts": "290dfb718f28bea3"
+      }
+    },
+    "empty-state": {
+      "hash": "bac941a699662f16",
+      "files": {
+        "components/ui/empty-state/empty-state.tsx": "0d85303434e41119",
+        "components/ui/empty-state/index.ts": "1cfa91d9eb2c8f95"
+      }
+    },
+    "expandable-search": {
+      "hash": "fefbb8171e22c50e",
+      "files": {
+        "components/ui/expandable-search/expandable-search.tsx": "d9db5ea74b3a2211",
+        "components/ui/expandable-search/index.ts": "39ebaf16ca7be3f4"
+      }
+    },
+    "feature-section-6": {
+      "hash": "ce44880ab61ae350",
+      "files": {
+        "components/sections/feature-section-6/feature-section-6.tsx": "f779bcbb1200e666",
+        "components/sections/feature-section-6/index.ts": "979567fcf75dce06"
+      }
+    },
+    "field": {
+      "hash": "ec9070ae0f695d5c",
+      "files": {
+        "components/ui/field/field.tsx": "5cfffccdd525aabd",
+        "components/ui/field/index.ts": "d55f1ed6870d3780"
+      }
+    },
+    "field-context": {
+      "hash": "91382cae72f490a3",
+      "files": {
+        "lib/field-context.tsx": "c6ef023b82e7f572"
+      }
+    },
+    "field-group-context": {
+      "hash": "ab06e059b7bc9ec3",
+      "files": {
+        "lib/field-group-context.tsx": "a4e510d7f5314858"
+      }
+    },
+    "file-card": {
+      "hash": "b4f46ebe43983c94",
+      "files": {
+        "components/ui/file-card/file-card.tsx": "cf3327055db9ca57",
+        "components/ui/file-card/index.ts": "f451d4672b52665b"
+      }
+    },
+    "file-icon": {
+      "hash": "2c7bdaf6ab697902",
+      "files": {
+        "components/ui/file-icon/file-icon.tsx": "65c48bb928f69d86",
+        "components/ui/file-icon/index.ts": "a34ff4edd4152254"
+      }
+    },
+    "file-upload": {
+      "hash": "278765cd0b2f4d4e",
+      "files": {
+        "components/ui/file-upload/file-upload.tsx": "fd8450bb003aa0e5",
+        "components/ui/file-upload/index.ts": "83590ffae679eef3"
+      }
+    },
+    "flag": {
+      "hash": "136cfa37480ca8c6",
+      "files": {
+        "components/ui/flag/flag.tsx": "d8f5884c8b1b8f38",
+        "components/ui/flag/flags.ts": "d923b6aa42e3196f",
+        "components/ui/flag/index.ts": "32a9d4c6660f16d8"
+      }
+    },
+    "focus-return": {
+      "hash": "4cb125992a05db41",
+      "files": {
+        "lib/focus-return.tsx": "0385f9ca2bfeaa8f"
+      }
+    },
+    "footer": {
+      "hash": "df1d1f15214142f9",
+      "files": {
+        "components/ui/footer/footer.tsx": "6106bcd100bd7593",
+        "components/ui/footer/index.ts": "3e1f718ee93655ff"
+      }
+    },
+    "footer-section-1": {
+      "hash": "270c5e2642f7443b",
+      "files": {
+        "components/sections/footer-section-1/footer-section-1.tsx": "68a388f2550094e5",
+        "components/sections/footer-section-1/index.ts": "4ddb19ec4bf1ca70"
+      }
+    },
+    "form": {
+      "hash": "c1012fb4fd3856b4",
+      "files": {
+        "components/ui/form/form.tsx": "20aa36afb6eb708b",
+        "components/ui/form/index.ts": "d1fce779c49dd483"
+      }
+    },
+    "form-context": {
+      "hash": "986fc0706878435b",
+      "files": {
+        "lib/form-context.tsx": "8244661dfad50f23"
+      }
+    },
+    "gesture": {
+      "hash": "b2d77e7deb07ac9b",
+      "files": {
+        "lib/gesture.ts": "4e4a5e21a15cc52d"
+      }
+    },
+    "heatmap": {
+      "hash": "9d9c27c13c377a6b",
+      "files": {
+        "components/ui/heatmap/calendar-heatmap.tsx": "6caab8c9496b32f1",
+        "components/ui/heatmap/heatmap.tsx": "ea39e6b66b09f14c",
+        "components/ui/heatmap/index.ts": "4498b062b8863ca4"
+      }
+    },
+    "hero": {
+      "hash": "4bbadd2687e97bed",
+      "files": {
+        "components/ui/hero/hero.tsx": "eb01e52fd5cb8301",
+        "components/ui/hero/index.ts": "dd2ee0831ccff7be"
+      }
+    },
+    "hero-section-3": {
+      "hash": "f96501237353868d",
+      "files": {
+        "components/sections/hero-section-3/hero-section-3.tsx": "46351881846cd5b8",
+        "components/sections/hero-section-3/index.ts": "4b37c8ddb9d61c8c"
+      }
+    },
+    "highlight-match": {
+      "hash": "67a75b8e633be182",
+      "files": {
+        "components/ui/highlight-match/highlight-match.tsx": "6434fe4a652f9bad",
+        "components/ui/highlight-match/index.ts": "42b7ee7597361508"
+      }
+    },
+    "hit-area": {
+      "hash": "482f98f12624815a",
+      "files": {
+        "lib/hit-area.ts": "fd451117856d9018"
+      }
+    },
+    "hover-card": {
+      "hash": "80594c8426edcf73",
+      "files": {
+        "components/ui/hover-card/hover-card.tsx": "e041a6da8dea6943",
+        "components/ui/hover-card/index.ts": "ce34ada1de441c9c"
+      }
+    },
+    "in-view": {
+      "hash": "b4a99723dddc29ca",
+      "files": {
+        "lib/in-view.ts": "7888543eb50062de"
+      }
+    },
+    "init": {
+      "hash": "1a17fd9a566b2e85",
+      "files": {
+        "components/theme-provider.tsx": "add2ee58f143fda1",
+        "styles/koala.css": "e101e8809610fd6d"
+      }
+    },
+    "input": {
+      "hash": "39de8a10af821bcf",
+      "files": {
+        "components/ui/input/countries.ts": "7184e803a244561a",
+        "components/ui/input/country-select.tsx": "8e6390537fef938f",
+        "components/ui/input/index.ts": "26e663463b166c73",
+        "components/ui/input/input.tsx": "e95c46c35f767d78",
+        "components/ui/input/number-input.tsx": "4ff49ff6cc73b4ec",
+        "components/ui/input/phone-input.tsx": "292d65ca62b7032a"
+      }
+    },
+    "kbd": {
+      "hash": "ac241f39db6ece9f",
+      "files": {
+        "components/ui/kbd/index.ts": "df64b9e555d06ad7",
+        "components/ui/kbd/kbd.tsx": "1aba0d6faaf9a04d"
+      }
+    },
+    "koala-mark": {
+      "hash": "65a10beffacfe0ef",
+      "files": {
+        "lib/koala-mark.ts": "801fdfcf58059412"
+      }
+    },
+    "label": {
+      "hash": "d86c51d2833b04ac",
+      "files": {
+        "components/ui/label/index.ts": "95a8124983b571b6",
+        "components/ui/label/label.tsx": "00da1ec91afdc879"
+      }
+    },
+    "labels": {
+      "hash": "e5011aeacc61aebd",
+      "files": {
+        "lib/labels.tsx": "987809fc54cf89b9"
+      }
+    },
+    "layout": {
+      "hash": "150216ad5ba50f67",
+      "files": {
+        "components/ui/layout/index.ts": "cb37966cf5e7fcf6",
+        "components/ui/layout/layout.tsx": "5568d357fe491fa6"
+      }
+    },
+    "link": {
+      "hash": "d66d208693e15dd8",
+      "files": {
+        "components/ui/link/index.ts": "26a9893054c0a1c1",
+        "components/ui/link/link.tsx": "e362e5fd65cc2d23"
+      }
+    },
+    "listbox": {
+      "hash": "82ae715844bda856",
+      "files": {
+        "lib/listbox.ts": "bef4f5d2ba34c2ef"
+      }
+    },
+    "meter": {
+      "hash": "bf5d754501bdb7e0",
+      "files": {
+        "components/ui/meter/index.ts": "827bef1bca204cfb",
+        "components/ui/meter/meter.tsx": "b8fd03c730450068"
+      }
+    },
+    "morph": {
+      "hash": "c3b55fdab2e24913",
+      "files": {
+        "lib/morph.ts": "367d101eee803e92"
+      }
+    },
+    "motion": {
+      "hash": "8e4578e2b8db6068",
+      "files": {
+        "lib/motion.ts": "c19de8a28a698e8a"
+      }
+    },
+    "navbar": {
+      "hash": "e658fe8c676ffbb0",
+      "files": {
+        "components/ui/navbar/index.ts": "4e912d8a442d2f86",
+        "components/ui/navbar/navbar.tsx": "d8c61ef3303f5692"
+      }
+    },
+    "pagination": {
+      "hash": "adc7c93410c448ed",
+      "files": {
+        "components/ui/pagination/index.ts": "42f645a46be5d005",
+        "components/ui/pagination/pagination.tsx": "00a6015a4bfe7d6d"
+      }
+    },
+    "password-strength": {
+      "hash": "f94e87f5886ddea0",
+      "files": {
+        "components/ui/password-strength/index.ts": "e3a5bf76d390bdf0",
+        "components/ui/password-strength/password-strength.tsx": "67f61a210ba48a81"
+      }
+    },
+    "placeholder-logos": {
+      "hash": "45a305f763ab343a",
+      "files": {
+        "components/ui/placeholder-logos/index.ts": "1e04bdfc84af08f0",
+        "components/ui/placeholder-logos/placeholder-logos.tsx": "6c672a6a168790ea"
+      }
+    },
+    "popover": {
+      "hash": "05a7433a41be575e",
+      "files": {
+        "components/ui/popover/index.ts": "473a246e2257ca55",
+        "components/ui/popover/popover.tsx": "211131412f2d2d09"
+      }
+    },
+    "progress": {
+      "hash": "106a6c67b9b08fd3",
+      "files": {
+        "components/ui/progress/index.ts": "36b1ef7b82b94d43",
+        "components/ui/progress/progress.tsx": "d03479860b01457a"
+      }
+    },
+    "pulse": {
+      "hash": "13412dbe71c385e4",
+      "files": {
+        "lib/pulse.tsx": "6da0ee6541f21e22"
+      }
+    },
+    "ranking": {
+      "hash": "b3578b1a65cfb0dc",
+      "files": {
+        "components/ui/ranking/index.ts": "b9d3fdfdaf377d8e",
+        "components/ui/ranking/ranking.tsx": "c7434afa3282ba62"
+      }
+    },
+    "rating": {
+      "hash": "d143a6b881382778",
+      "files": {
+        "components/ui/rating/index.ts": "4d6a055bacc2bb47",
+        "components/ui/rating/rating.tsx": "c1182c036649223e"
+      }
+    },
+    "scroll-area": {
+      "hash": "a20d9152a594442d",
+      "files": {
+        "components/ui/scroll-area/index.ts": "c30975b63e286e1b",
+        "components/ui/scroll-area/scroll-area.tsx": "fda5654430f60001"
+      }
+    },
+    "scroll-fade": {
+      "hash": "264287888378cc91",
+      "files": {
+        "lib/scroll-fade.ts": "4b7cd66316bf9bf8"
+      }
+    },
+    "section": {
+      "hash": "242535c50f3c5a04",
+      "files": {
+        "components/ui/section/index.ts": "4532f7996ed284a7",
+        "components/ui/section/section.tsx": "be1067e89f6421a6"
+      }
+    },
+    "section-header": {
+      "hash": "971cc6bddb55a2f5",
+      "files": {
+        "components/ui/section-header/index.ts": "7d38a08b0543848c",
+        "components/ui/section-header/section-header.tsx": "81016b6f1a36c667"
+      }
+    },
+    "select": {
+      "hash": "cbc110725fc3ef33",
+      "files": {
+        "components/ui/select/index.ts": "eb794857d6721524",
+        "components/ui/select/select-search.tsx": "280fd30c6f200bca",
+        "components/ui/select/select.tsx": "76bb1a3d3898111d"
+      }
+    },
+    "settings-form": {
+      "hash": "d4c1ae6c689c29c9",
+      "files": {
+        "components/ui/settings-form/index.ts": "5119e3c9914cb3d8",
+        "components/ui/settings-form/settings-form.tsx": "46496e90014417d8"
+      }
+    },
+    "sidebar": {
+      "hash": "8c273d054fd232c0",
+      "files": {
+        "components/ui/sidebar/index.ts": "80087c06f19ca81c",
+        "components/ui/sidebar/sidebar-panels.tsx": "bdb2e790ccda25e4",
+        "components/ui/sidebar/sidebar-peek.tsx": "b7baf49dbee194ae",
+        "components/ui/sidebar/sidebar-rich.tsx": "7198f41206440ed7",
+        "components/ui/sidebar/sidebar-toggle-icon.tsx": "ef97fe09a56d8cfe",
+        "components/ui/sidebar/sidebar-tree.tsx": "8d6b8f1c523658f1",
+        "components/ui/sidebar/sidebar.tsx": "c613da3f1cf8d606"
+      }
+    },
+    "skeleton": {
+      "hash": "9962e71fc0c18a72",
+      "files": {
+        "components/ui/skeleton/index.ts": "38ea5e852470d256",
+        "components/ui/skeleton/skeleton.tsx": "4ecf0ffeede5aa46"
+      }
+    },
+    "slider": {
+      "hash": "d2f670bdbb143ed6",
+      "files": {
+        "components/ui/slider/index.ts": "2549eb2b296056b5",
+        "components/ui/slider/slider-input.tsx": "4fa940c15b88a84f",
+        "components/ui/slider/slider.tsx": "0c8bb76a1cadcb2b"
+      }
+    },
+    "spinner": {
+      "hash": "67c03618286559fc",
+      "files": {
+        "components/ui/spinner/index.ts": "6ad895712cfdbfc9",
+        "components/ui/spinner/spinner.tsx": "2817661744b164f0"
+      }
+    },
+    "stagger": {
+      "hash": "4efad8e344397af0",
+      "files": {
+        "lib/stagger.tsx": "35c7e74290e5ce2b"
+      }
+    },
+    "stat": {
+      "hash": "c7e56af4220b308f",
+      "files": {
+        "components/ui/stat/index.ts": "72387f964b13a9bc",
+        "components/ui/stat/stat.tsx": "008d6a086bd9c3fc"
+      }
+    },
+    "stats-section-1": {
+      "hash": "6422fdf5db86af55",
+      "files": {
+        "components/sections/stats-section-1/index.ts": "019b5db308e0f5a7",
+        "components/sections/stats-section-1/stats-section-1.tsx": "84850b37f6f5f76c"
+      }
+    },
+    "stepper": {
+      "hash": "cd3627ac521ed7aa",
+      "files": {
+        "components/ui/stepper/index.ts": "dc713baa2b5c6d39",
+        "components/ui/stepper/stepper.tsx": "097b9358751b6ac8"
+      }
+    },
+    "switch": {
+      "hash": "85c12f4e64cadb20",
+      "files": {
+        "components/ui/switch/index.ts": "58460a59edbf0b3e",
+        "components/ui/switch/switch.tsx": "af443aa847406484"
+      }
+    },
+    "table": {
+      "hash": "3c5260ccf0f9c850",
+      "files": {
+        "components/ui/table/index.ts": "447b807c25aeea63",
+        "components/ui/table/table.tsx": "85867fa4533dd574"
+      }
+    },
+    "tabs": {
+      "hash": "ebcd6cf5b78e470d",
+      "files": {
+        "components/ui/tabs/index.ts": "ff4f73c4c1fc714c",
+        "components/ui/tabs/tabs.tsx": "50b89048811f15bb"
+      }
+    },
+    "textarea": {
+      "hash": "acd5255a1617d876",
+      "files": {
+        "components/ui/textarea/index.ts": "6a25423fdeff3383",
+        "components/ui/textarea/textarea.tsx": "409999831af57e4d"
+      }
+    },
+    "toast": {
+      "hash": "51ec368d6fc45d7d",
+      "files": {
+        "components/ui/toast/index.ts": "09bdfd6c88a95990",
+        "components/ui/toast/toast.tsx": "e259f00a13536c0d",
+        "components/ui/toast/toaster.tsx": "6753d50810880520",
+        "components/ui/toast/use-toast.ts": "121071db05b5a634"
+      }
+    },
+    "toggle": {
+      "hash": "3cf1b4beae4663cc",
+      "files": {
+        "components/ui/toggle/index.ts": "a13d11462621d4e6",
+        "components/ui/toggle/toggle.tsx": "3815239d0b16ad9a"
+      }
+    },
+    "toggle-group": {
+      "hash": "e128787c5018f499",
+      "files": {
+        "components/ui/toggle-group/index.ts": "8a61e2415b295190",
+        "components/ui/toggle-group/toggle-group.tsx": "fa31e03c956a0b92"
+      }
+    },
+    "toggletip": {
+      "hash": "5342f3766a9b625f",
+      "files": {
+        "components/ui/toggletip/index.ts": "c80453b0513845e4",
+        "components/ui/toggletip/toggletip.tsx": "fe54271f42417479"
+      }
+    },
+    "tooltip": {
+      "hash": "55927be227326d1a",
+      "files": {
+        "components/ui/tooltip/index.ts": "15b4d76d0280a495",
+        "components/ui/tooltip/tooltip.tsx": "66c5060ae2aa7c21"
+      }
+    },
+    "tree": {
+      "hash": "81d5cb0361ab2a3b",
+      "files": {
+        "components/ui/tree/index.ts": "d2de66829206c704",
+        "components/ui/tree/tree.tsx": "e95719d0a0587462"
+      }
+    },
+    "tv": {
+      "hash": "c720d8b493ac213b",
+      "files": {
+        "lib/tv.ts": "85f7305fed054905"
+      }
+    },
+    "utils": {
+      "hash": "30e33c9346aa0d82",
+      "files": {
+        "lib/utils.ts": "aa3bd38ba1e56727"
+      }
+    }
+  }
+}

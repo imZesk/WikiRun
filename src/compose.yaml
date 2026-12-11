@@ -1,6 +1,6 @@
 # WikiRun - complete system.
 # Usage (from src/): cp .env.example .env && docker compose up --build
-# Public: gateway http://localhost:3000/api (docs at /api/docs)
+# Public: web_client http://localhost:8080 , gateway http://localhost:3000/api (docs at /api/docs)
 # Private (no published ports): game_service:3001, knowledge_service:8000, social_service:8100, postgres:5432
 
 name: wikirun
@@ -126,6 +126,8 @@ services:
       MAX_UPSTREAM_RESPONSE_BYTES: ${MAX_UPSTREAM_RESPONSE_BYTES:-8388608}
       SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social_service:8100}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      # only nginx may set X-Forwarded-For (direct hits on :3000 are rate limited by their socket address)
+      TRUSTED_PROXY_HOSTS: ${TRUSTED_PROXY_HOSTS:-web_client}
     depends_on:
       game_service:
         condition: service_healthy
@@ -144,8 +146,24 @@ services:
     networks: [edge_net, backend_net]
     restart: unless-stopped
 
+  web_client:
+    build: ./web_client
+    depends_on:
+      gateway:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    networks: [edge_net]
+    restart: unless-stopped
+
 networks:
-  # public tier: only the gateway publishes a port
+  # browser-facing tier: web_client (nginx) talks to gateway only
   edge_net: {}
   # private tier: gateway, game_service, knowledge_service, social_service, postgres.
   # Not marked "internal: true" because knowledge_service needs outbound access to

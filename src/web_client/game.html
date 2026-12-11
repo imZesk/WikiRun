@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>WikiRun, the free race</title>
+  </head>
+  <body class="wr_skin_monobook">
+    <a class="wr_jump" href="#wr_content">Jump to content</a>
+    <div id="wr_global_wrapper">
+      <div id="wr_column_content">
+        <div id="wr_content" tabindex="-1">
+          <a id="wr_top"></a>
+          <div id="wr_site_notice" aria-live="polite"></div>
+          <main id="app_main"></main>
+          <div class="wr_visual_clear"></div>
+        </div>
+      </div>
+      <div id="wr_column_one">
+        <div id="wr_p_cactions" class="wr_portlet" role="navigation"></div>
+        <div id="wr_p_personal" class="wr_portlet" role="navigation"></div>
+        <div id="wr_p_logo" class="wr_portlet" role="banner">
+          <a href="/" target="_top" data-wr_shell_path="/" title="Main page (today’s race)"><img src="/images/wikirun_logo.svg" width="135" height="135" alt="WikiRun, the free race" /></a>
+        </div>
+        <div id="wr_portlets"></div>
+      </div>
+      <div class="wr_visual_clear"></div>
+      <div id="wr_footer" role="contentinfo">
+        <div id="wr_f_poweredbyico">
+          <a href="https://fastapi.tiangolo.com/" target="_blank" rel="noopener noreferrer"><img src="/images/powered_by_button.svg" width="88" height="31" alt="Powered by FastAPI + NestJS" /></a>
+        </div>
+        <div id="wr_f_copyrightico">
+          <a href="/" target="_top" data-wr_shell_path="/"><img src="/images/wikirun_button.svg" width="88" height="31" alt="WikiRun, the free race" /></a>
+        </div>
+        <ul id="wr_footer_info"></ul>
+      </div>
+    </div>
+    <div class="wr_sr_only" id="sr_announcer" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="/src/game/game_main.ts"></script>
+  </body>
+</html>

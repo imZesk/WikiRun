@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="31" viewBox="0 0 88 31">
+  <!-- 88x31 "powered by" badge, original drawing for WikiRun -->
+  <defs>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdfdfd"/>
+      <stop offset="1" stop-color="#d9dde2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="87" height="30" fill="url(#bar)" stroke="#999"/>
+  <text x="44" y="11" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="7" fill="#444">Powered by</text>
+  <text x="44" y="24" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="9" font-weight="bold"><tspan fill="#05998b">FastAPI</tspan><tspan fill="#666"> + </tspan><tspan fill="#c4223a">NestJS</tspan></text>
+</svg>
