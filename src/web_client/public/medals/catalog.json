@@ -1,0 +1,405 @@
+[
+  {
+    "medal_id": "verified",
+    "label_en": "Verified",
+    "label_es": "Verificado",
+    "kind": "verified",
+    "file": "/medals/verified.svg"
+  },
+  {
+    "medal_id": "level_novice",
+    "label_en": "Novice (level 1+)",
+    "label_es": "Novato (nivel 1+)",
+    "kind": "level",
+    "file": "/medals/level_novice.svg",
+    "min_level": 1
+  },
+  {
+    "medal_id": "level_adept",
+    "label_en": "Adept (level 5+)",
+    "label_es": "Aprendiz (nivel 5+)",
+    "kind": "level",
+    "file": "/medals/level_adept.svg",
+    "min_level": 5
+  },
+  {
+    "medal_id": "level_expert",
+    "label_en": "Expert (level 10+)",
+    "label_es": "Experto (nivel 10+)",
+    "kind": "level",
+    "file": "/medals/level_expert.svg",
+    "min_level": 10
+  },
+  {
+    "medal_id": "level_master",
+    "label_en": "Master (level 20+)",
+    "label_es": "Maestro (nivel 20+)",
+    "kind": "level",
+    "file": "/medals/level_master.svg",
+    "min_level": 20
+  },
+  {
+    "medal_id": "streak_flame_3",
+    "label_en": "3-day streak flame",
+    "label_es": "Llama de racha de 3 días",
+    "kind": "streak",
+    "file": "/medals/streak_flame_3.svg",
+    "min_streak": 3
+  },
+  {
+    "medal_id": "streak_flame_7",
+    "label_en": "7-day streak flame",
+    "label_es": "Llama de racha de 7 días",
+    "kind": "streak",
+    "file": "/medals/streak_flame_7.svg",
+    "min_streak": 7
+  },
+  {
+    "medal_id": "streak_flame_30",
+    "label_en": "30-day streak flame",
+    "label_es": "Llama de racha de 30 días",
+    "kind": "streak",
+    "file": "/medals/streak_flame_30.svg",
+    "min_streak": 30
+  },
+  {
+    "medal_id": "streak_flame_100",
+    "label_en": "100-day streak flame",
+    "label_es": "Llama de racha de 100 días",
+    "kind": "streak",
+    "file": "/medals/streak_flame_100.svg",
+    "min_streak": 100
+  },
+  {
+    "medal_id": "achievement_first_daily",
+    "label_en": "First daily",
+    "label_es": "Primer reto diario",
+    "kind": "achievement",
+    "file": "/medals/achievement_first_daily.svg",
+    "achievement_id": "first_daily",
+    "tier": "bronze",
+    "icon": "calendar",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_first_daily_bronze.svg",
+      "silver": "/medals/achievement_first_daily_silver.svg",
+      "gold": "/medals/achievement_first_daily_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_first_win",
+    "label_en": "First win",
+    "label_es": "Primera victoria",
+    "kind": "achievement",
+    "file": "/medals/achievement_first_win.svg",
+    "achievement_id": "first_win",
+    "tier": "bronze",
+    "icon": "trophy",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_first_win_bronze.svg",
+      "silver": "/medals/achievement_first_win_silver.svg",
+      "gold": "/medals/achievement_first_win_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_streak_3",
+    "label_en": "3-day streak",
+    "label_es": "Racha de 3 días",
+    "kind": "achievement",
+    "file": "/medals/achievement_streak_3.svg",
+    "achievement_id": "streak_3",
+    "tier": "bronze",
+    "icon": "flame",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_streak_3_bronze.svg",
+      "silver": "/medals/achievement_streak_3_silver.svg",
+      "gold": "/medals/achievement_streak_3_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_streak_7",
+    "label_en": "7-day streak",
+    "label_es": "Racha de 7 días",
+    "kind": "achievement",
+    "file": "/medals/achievement_streak_7.svg",
+    "achievement_id": "streak_7",
+    "tier": "silver",
+    "icon": "flame",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_streak_7_bronze.svg",
+      "silver": "/medals/achievement_streak_7_silver.svg",
+      "gold": "/medals/achievement_streak_7_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_streak_30",
+    "label_en": "30-day streak",
+    "label_es": "Racha de 30 días",
+    "kind": "achievement",
+    "file": "/medals/achievement_streak_30.svg",
+    "achievement_id": "streak_30",
+    "tier": "gold",
+    "icon": "flame",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_streak_30_bronze.svg",
+      "silver": "/medals/achievement_streak_30_silver.svg",
+      "gold": "/medals/achievement_streak_30_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_streak_100",
+    "label_en": "100-day streak",
+    "label_es": "Racha de 100 días",
+    "kind": "achievement",
+    "file": "/medals/achievement_streak_100.svg",
+    "achievement_id": "streak_100",
+    "tier": "gold",
+    "icon": "flame",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_streak_100_bronze.svg",
+      "silver": "/medals/achievement_streak_100_silver.svg",
+      "gold": "/medals/achievement_streak_100_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_speedrunner_60",
+    "label_en": "Speedrunner (60 s)",
+    "label_es": "Speedrunner (60 s)",
+    "kind": "achievement",
+    "file": "/medals/achievement_speedrunner_60.svg",
+    "achievement_id": "speedrunner_60",
+    "tier": "silver",
+    "icon": "stopwatch",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_speedrunner_60_bronze.svg",
+      "silver": "/medals/achievement_speedrunner_60_silver.svg",
+      "gold": "/medals/achievement_speedrunner_60_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_speedrunner_30",
+    "label_en": "Speedrunner (30 s)",
+    "label_es": "Speedrunner (30 s)",
+    "kind": "achievement",
+    "file": "/medals/achievement_speedrunner_30.svg",
+    "achievement_id": "speedrunner_30",
+    "tier": "gold",
+    "icon": "bolt",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_speedrunner_30_bronze.svg",
+      "silver": "/medals/achievement_speedrunner_30_silver.svg",
+      "gold": "/medals/achievement_speedrunner_30_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_three_clicks",
+    "label_en": "Three clicks",
+    "label_es": "Tres clics",
+    "kind": "achievement",
+    "file": "/medals/achievement_three_clicks.svg",
+    "achievement_id": "three_clicks",
+    "tier": "silver",
+    "icon": "cursor3",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_three_clicks_bronze.svg",
+      "silver": "/medals/achievement_three_clicks_silver.svg",
+      "gold": "/medals/achievement_three_clicks_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_one_shot",
+    "label_en": "One shot",
+    "label_es": "A la primera",
+    "kind": "achievement",
+    "file": "/medals/achievement_one_shot.svg",
+    "achievement_id": "one_shot",
+    "tier": "gold",
+    "icon": "target",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_one_shot_bronze.svg",
+      "silver": "/medals/achievement_one_shot_silver.svg",
+      "gold": "/medals/achievement_one_shot_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_no_hints_10",
+    "label_en": "No hints needed",
+    "label_es": "Sin pistas",
+    "kind": "achievement",
+    "file": "/medals/achievement_no_hints_10.svg",
+    "achievement_id": "no_hints_10",
+    "tier": "silver",
+    "icon": "no_bulb",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_no_hints_10_bronze.svg",
+      "silver": "/medals/achievement_no_hints_10_silver.svg",
+      "gold": "/medals/achievement_no_hints_10_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_practice_25",
+    "label_en": "Practice 25",
+    "label_es": "Práctica 25",
+    "kind": "achievement",
+    "file": "/medals/achievement_practice_25.svg",
+    "achievement_id": "practice_25",
+    "tier": "bronze",
+    "icon": "dumbbell",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_practice_25_bronze.svg",
+      "silver": "/medals/achievement_practice_25_silver.svg",
+      "gold": "/medals/achievement_practice_25_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_practice_100",
+    "label_en": "Practice 100",
+    "label_es": "Práctica 100",
+    "kind": "achievement",
+    "file": "/medals/achievement_practice_100.svg",
+    "achievement_id": "practice_100",
+    "tier": "silver",
+    "icon": "barbell",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_practice_100_bronze.svg",
+      "silver": "/medals/achievement_practice_100_silver.svg",
+      "gold": "/medals/achievement_practice_100_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_marathon",
+    "label_en": "Marathon",
+    "label_es": "Maratón",
+    "kind": "achievement",
+    "file": "/medals/achievement_marathon.svg",
+    "achievement_id": "marathon",
+    "tier": "gold",
+    "icon": "shoe",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_marathon_bronze.svg",
+      "silver": "/medals/achievement_marathon_silver.svg",
+      "gold": "/medals/achievement_marathon_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_globetrotter",
+    "label_en": "Globetrotter",
+    "label_es": "Trotamundos",
+    "kind": "achievement",
+    "file": "/medals/achievement_globetrotter.svg",
+    "achievement_id": "globetrotter",
+    "tier": "silver",
+    "icon": "globe",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_globetrotter_bronze.svg",
+      "silver": "/medals/achievement_globetrotter_silver.svg",
+      "gold": "/medals/achievement_globetrotter_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_early_bird",
+    "label_en": "Early bird",
+    "label_es": "Madrugador",
+    "kind": "achievement",
+    "file": "/medals/achievement_early_bird.svg",
+    "achievement_id": "early_bird",
+    "tier": "silver",
+    "icon": "bird",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_early_bird_bronze.svg",
+      "silver": "/medals/achievement_early_bird_silver.svg",
+      "gold": "/medals/achievement_early_bird_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_top_3_daily",
+    "label_en": "Daily podium",
+    "label_es": "Podio diario",
+    "kind": "achievement",
+    "file": "/medals/achievement_top_3_daily.svg",
+    "achievement_id": "top_3_daily",
+    "tier": "gold",
+    "icon": "podium",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_top_3_daily_bronze.svg",
+      "silver": "/medals/achievement_top_3_daily_silver.svg",
+      "gold": "/medals/achievement_top_3_daily_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_social_butterfly",
+    "label_en": "Social butterfly",
+    "label_es": "Mariposa social",
+    "kind": "achievement",
+    "file": "/medals/achievement_social_butterfly.svg",
+    "achievement_id": "social_butterfly",
+    "tier": "bronze",
+    "icon": "butterfly",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_social_butterfly_bronze.svg",
+      "silver": "/medals/achievement_social_butterfly_silver.svg",
+      "gold": "/medals/achievement_social_butterfly_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_popular",
+    "label_en": "Popular",
+    "label_es": "Popular",
+    "kind": "achievement",
+    "file": "/medals/achievement_popular.svg",
+    "achievement_id": "popular",
+    "tier": "silver",
+    "icon": "heart",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_popular_bronze.svg",
+      "silver": "/medals/achievement_popular_silver.svg",
+      "gold": "/medals/achievement_popular_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_customiser",
+    "label_en": "Customiser",
+    "label_es": "Personalizador",
+    "kind": "achievement",
+    "file": "/medals/achievement_customiser.svg",
+    "achievement_id": "customiser",
+    "tier": "bronze",
+    "icon": "palette",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_customiser_bronze.svg",
+      "silver": "/medals/achievement_customiser_silver.svg",
+      "gold": "/medals/achievement_customiser_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_bronze",
+    "label_en": "Bronze achievement",
+    "label_es": "Logro de bronce",
+    "kind": "achievement_generic",
+    "file": "/medals/achievement_bronze.svg",
+    "tier": "bronze"
+  },
+  {
+    "medal_id": "achievement_silver",
+    "label_en": "Silver achievement",
+    "label_es": "Logro de plata",
+    "kind": "achievement_generic",
+    "file": "/medals/achievement_silver.svg",
+    "tier": "silver"
+  },
+  {
+    "medal_id": "achievement_gold",
+    "label_en": "Gold achievement",
+    "label_es": "Logro de oro",
+    "kind": "achievement_generic",
+    "file": "/medals/achievement_gold.svg",
+    "tier": "gold"
+  },
+  {
+    "medal_id": "achievement_locked",
+    "label_en": "Locked achievement",
+    "label_es": "Logro bloqueado",
+    "kind": "achievement_generic",
+    "file": "/medals/achievement_locked.svg",
+    "tier": "locked"
+  }
+]
