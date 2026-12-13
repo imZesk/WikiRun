@@ -1,0 +1,846 @@
+/*
+ * Article body styles for Parsoid HTML coming from Wikipedia (class names below
+ * such as .infobox, .navbox, .hatnote are MediaWiki's own markup). Written from
+ * scratch for WikiRun in the old-wiki look.
+ */
+
+.wr_body_content {
+  width: 100%;
+  font-size: 100%;
+  line-height: 1.5em;
+}
+.wr_body_content section {
+  display: block;
+}
+
+.wr_body_content p {
+  margin: 0.4em 0 0.5em 0;
+  line-height: 1.5em;
+}
+.wr_body_content ul {
+  line-height: 1.5em;
+  list-style-type: square;
+  margin: 0.3em 0 0 1.5em;
+  padding: 0;
+  list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='13'%3E%3Crect y='6' width='5' height='5' fill='%23003398'/%3E%3C/svg%3E");
+}
+.wr_body_content ol {
+  line-height: 1.5em;
+  margin: 0.3em 0 0 3.2em;
+  padding: 0;
+  list-style-image: none;
+}
+.wr_body_content li {
+  margin-bottom: 0.1em;
+}
+.wr_body_content dt {
+  font-weight: bold;
+  margin-bottom: 0.1em;
+}
+.wr_body_content dl {
+  margin-top: 0.2em;
+  margin-bottom: 0.5em;
+}
+.wr_body_content dd {
+  line-height: 1.5em;
+  margin-left: 2em;
+  margin-bottom: 0.1em;
+}
+.wr_body_content h2 {
+  font-size: 150%;
+  margin-bottom: 0.6em;
+  padding-top: 0.5em;
+  clear: none;
+  /* the bottom rule stops at floated infoboxes/figures instead of running underneath them */
+  overflow: hidden;
+}
+.wr_body_content h3 {
+  font-size: 132%;
+  font-weight: bold;
+  border-bottom: none;
+  margin-bottom: 0.3em;
+}
+.wr_body_content h4 {
+  font-size: 116%;
+  font-weight: bold;
+  border-bottom: none;
+}
+.wr_body_content h5,
+.wr_body_content h6 {
+  font-size: 100%;
+  font-weight: bold;
+  border-bottom: none;
+}
+.wr_body_content .mw-heading {
+  margin: 0;
+}
+.wr_body_content blockquote,
+.wr_body_content .templatequote {
+  margin: 1em 2em;
+  padding: 0;
+  overflow: hidden;
+}
+.wr_body_content pre,
+.wr_body_content code {
+  font-family: 'Courier New', Courier, monospace;
+}
+.wr_body_content pre {
+  padding: 1em;
+  border: 1px dashed #2f6fab;
+  color: #000;
+  background-color: #f9f9f9;
+  line-height: 1.1em;
+  overflow-x: auto;
+}
+.wr_body_content img {
+  border: none;
+  vertical-align: middle;
+  max-width: 100%;
+  height: auto;
+}
+.wr_body_content hr {
+  height: 1px;
+  color: #aaa;
+  background-color: #aaa;
+  border: 0;
+  margin: 0.2em 0;
+}
+.wr_body_content abbr[title] {
+  border-bottom: 1px dotted #000;
+  text-decoration: none;
+  cursor: help;
+}
+.wr_body_content table {
+  font-size: 100%;
+  color: #000;
+}
+
+/* ---------- replay: read-only article, the next click marked like a highlighter pen ---------- */
+.wr_replay_readonly a.wr_link,
+.wr_replay_readonly .wr_inert {
+  cursor: default;
+}
+.wr_replay_readonly a.wr_link:hover {
+  text-decoration: none;
+}
+a.wr_link.wr_replay_next {
+  background: var(--wr_replay_marker);
+  box-shadow: 0 0 0 1px var(--wr_replay_marker_edge);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+a.wr_link.wr_replay_clicking {
+  outline: 2px solid var(--wr_replay_click);
+  outline-offset: 2px;
+  animation: wr_replay_pulse 0.6s ease-in-out 2;
+}
+@keyframes wr_replay_pulse {
+  50% {
+    outline-offset: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  a.wr_link.wr_replay_clicking {
+    animation: none;
+  }
+}
+
+/* ---------- race links vs inert links ---------- */
+a.wr_link {
+  color: var(--wr_link);
+}
+a.wr_link.wr_visited {
+  color: var(--wr_link_visited);
+}
+.wr_inert {
+  color: var(--wr_inert);
+  cursor: help;
+}
+.wr_inert img,
+span.mw-file-description {
+  cursor: default;
+}
+sup .wr_inert,
+.reference .wr_inert {
+  color: #777;
+}
+
+/* ---------- hatnotes and messages ---------- */
+.hatnote,
+.dablink,
+.rellink {
+  font-style: italic;
+  padding-left: 1.6em;
+  margin-bottom: 0.5em;
+}
+.hatnote i {
+  font-style: normal;
+}
+.hatnote + .hatnote {
+  margin-top: -0.5em;
+}
+.ambox,
+.ombox,
+.tmbox {
+  margin: 0.5em 10%;
+  border: 1px solid #aaa;
+  border-left: 10px solid #1e90ff;
+  background: #fbfbfb;
+  border-collapse: collapse;
+}
+.ambox td,
+.ombox td {
+  padding: 0.25em 0.5em;
+}
+.ambox-content {
+  border-left-color: #f28500;
+}
+.ambox-style {
+  border-left-color: #fc3;
+}
+.ambox-image {
+  width: 52px;
+  text-align: center;
+}
+
+/* ---------- infobox ---------- */
+table.infobox,
+.infobox {
+  border: 1px solid #aaa;
+  background-color: #f9f9f9;
+  color: #000;
+  margin: 0.5em 0 0.5em 1em;
+  padding: 0.2em;
+  float: right;
+  clear: right;
+  font-size: 88%;
+  line-height: 1.5em;
+  width: 22em;
+  border-spacing: 3px;
+}
+.infobox caption,
+.infobox .infobox-above,
+.infobox .infobox-title {
+  font-size: 125%;
+  font-weight: bold;
+  text-align: center;
+  padding: 0.2em;
+}
+.infobox th {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.2em 0.4em 0.2em 0;
+}
+.infobox td {
+  vertical-align: top;
+  padding: 0.2em 0;
+}
+.infobox .infobox-header,
+.infobox .infobox-subheader {
+  text-align: center;
+  background-color: #ddddff;
+  padding: 0.2em;
+}
+.infobox .infobox-image,
+.infobox .infobox-full-data {
+  text-align: center;
+}
+.infobox .infobox-caption {
+  font-size: 95%;
+  padding: 0.2em 0 0.3em;
+}
+.infobox .infobox-label {
+  white-space: normal;
+}
+.infobox .infobox-below,
+.infobox .infobox-navbar {
+  text-align: center;
+}
+.infobox img {
+  max-width: 100%;
+  height: auto;
+}
+
+.plainlist ul,
+.plainlist ol {
+  list-style: none;
+  list-style-image: none;
+  margin: 0;
+  padding: 0;
+}
+.plainlist li {
+  margin-bottom: 0;
+}
+
+/* ---------- sidebars ---------- */
+table.sidebar,
+.sidebar {
+  float: right;
+  clear: right;
+  margin: 0.5em 0 1em 1em;
+  background: #f9f9f9;
+  border: 1px solid #aaa;
+  padding: 0.2em;
+  text-align: center;
+  line-height: 1.4em;
+  font-size: 88%;
+  border-collapse: collapse;
+  width: 22em;
+}
+.sidebar .sidebar-title,
+.sidebar .sidebar-heading {
+  font-weight: bold;
+  padding: 0.2em 0.4em;
+}
+.sidebar .sidebar-content {
+  padding: 0 0.4em 0.4em;
+}
+.sidebar .sidebar-list-title {
+  background: #ddf;
+  padding: 0.1em 0.4em;
+}
+
+/* ---------- images: figures (Parsoid) and classic thumbs ---------- */
+.wr_body_content figure {
+  float: right;
+  clear: right;
+  margin: 0.5em 0 1.3em 1.4em;
+  border: 1px solid #ccc;
+  padding: 3px;
+  background-color: #f9f9f9;
+  display: table;
+  font-size: 94%;
+  text-align: center;
+  overflow: hidden;
+}
+.wr_body_content figure > :first-child img,
+.wr_body_content figure > img {
+  border: 1px solid #ccc;
+  background: #fff;
+  display: block;
+  margin: 0 auto;
+}
+.wr_body_content figure figcaption {
+  display: table-caption;
+  caption-side: bottom;
+  text-align: left;
+  line-height: 1.4em;
+  padding: 3px 6px 3px 6px;
+  background: #f9f9f9;
+  border: 1px solid #ccc;
+  border-top: none;
+  font-size: 94%;
+}
+.wr_body_content figure.mw-halign-left {
+  float: left;
+  clear: left;
+  margin: 0.5em 1.4em 1.3em 0;
+}
+.wr_body_content figure.mw-halign-center,
+.wr_body_content figure.mw-halign-none {
+  float: none;
+  margin: 0.5em auto 1.3em;
+}
+.wr_body_content figure.mw-halign-center {
+  display: table;
+}
+.infobox figure,
+.navbox figure,
+.gallery figure,
+.wikitable figure {
+  float: none;
+  margin: 0 auto;
+  border: none;
+  background: none;
+  padding: 0;
+}
+.infobox figure figcaption,
+.gallery figure figcaption {
+  border: none;
+  background: none;
+}
+
+div.thumb {
+  margin-bottom: 0.5em;
+  width: auto;
+  background-color: transparent;
+}
+div.tright,
+.floatright {
+  float: right;
+  clear: right;
+  margin: 0.5em 0 1.3em 1.4em;
+}
+div.tleft,
+.floatleft {
+  float: left;
+  clear: left;
+  margin: 0.5em 1.4em 1.3em 0;
+}
+div.thumbinner {
+  border: 1px solid #ccc;
+  padding: 3px;
+  background-color: #f9f9f9;
+  font-size: 94%;
+  text-align: center;
+  overflow: hidden;
+}
+.thumbimage {
+  border: 1px solid #ccc;
+}
+.thumbcaption {
+  border: none;
+  text-align: left;
+  line-height: 1.4em;
+  padding: 3px;
+  font-size: 94%;
+}
+.tsingle {
+  float: left;
+  margin: 1px;
+}
+.trow {
+  display: flex;
+  flex-wrap: wrap;
+}
+.trow::after {
+  content: '';
+  clear: both;
+}
+.center {
+  width: 100%;
+  text-align: center;
+}
+.center * {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* galleries */
+ul.gallery,
+.gallery {
+  margin: 2px;
+  padding: 2px;
+  display: block;
+  list-style: none;
+  list-style-image: none;
+}
+li.gallerybox {
+  vertical-align: top;
+  display: inline-block;
+  margin: 2px;
+  width: 155px;
+  border: 1px solid #ccc;
+  background: #f9f9f9;
+  text-align: center;
+}
+li.gallerybox .thumb {
+  background: #fff;
+  border: none;
+  margin: 2px;
+  padding: 4px 0;
+}
+.gallerytext {
+  overflow: hidden;
+  font-size: 94%;
+  padding: 2px 4px;
+  word-wrap: break-word;
+  text-align: left;
+}
+.gallerycaption {
+  font-weight: bold;
+  text-align: center;
+}
+
+/* ---------- tables ---------- */
+table.wikitable,
+.wr_body_content table.wikitable {
+  margin: 1em 1em 1em 0;
+  background: #f9f9f9;
+  border: 1px #aaa solid;
+  border-collapse: collapse;
+  color: #000;
+}
+table.wikitable > tr > th,
+table.wikitable > tr > td,
+table.wikitable > * > tr > th,
+table.wikitable > * > tr > td {
+  border: 1px #aaa solid;
+  padding: 0.2em 0.4em;
+}
+table.wikitable > tr > th,
+table.wikitable > * > tr > th {
+  background: #f2f2f2;
+  text-align: center;
+}
+table.wikitable > caption {
+  font-weight: bold;
+  padding: 0.2em;
+}
+table.sortable th.headerSort,
+table.sortable > thead > tr > th {
+  cursor: pointer;
+}
+table.plainrowheaders th[scope='row'] {
+  font-weight: normal;
+  text-align: left;
+}
+
+/* ---------- navboxes (collapsed by default in WikiRun) ---------- */
+.navbox {
+  box-sizing: border-box;
+  border: 1px solid #aaa;
+  width: 100%;
+  clear: both;
+  font-size: 88%;
+  text-align: center;
+  padding: 1px;
+  margin: 1em auto 0;
+  background: #fdfdfd;
+}
+.navbox .navbox {
+  margin-top: 0;
+}
+.navbox + .navbox,
+.navbox + .navbox-styles + .navbox {
+  margin-top: -1px;
+}
+.navbox-inner,
+.navbox-subgroup {
+  width: 100%;
+}
+.navbox-group,
+.navbox-title,
+.navbox-abovebelow {
+  padding: 0.25em 1em;
+  line-height: 1.5em;
+  text-align: center;
+}
+.navbox-title {
+  background-color: #ccccff;
+}
+.navbox-group {
+  white-space: nowrap;
+  text-align: right;
+  font-weight: bold;
+  background-color: #ddddff;
+}
+.navbox-abovebelow,
+.navbox-subgroup .navbox-title {
+  background-color: #ddddff;
+}
+.navbox-subgroup .navbox-group,
+.navbox-subgroup .navbox-abovebelow {
+  background-color: #e6e6ff;
+}
+.navbox-list {
+  line-height: 1.5em;
+  border-color: #fdfdfd;
+  text-align: left;
+  border-left: 2px solid #fdfdfd;
+}
+.navbox-list > div {
+  padding: 0 0.25em;
+}
+.navbox-even {
+  background-color: #f7f7f7;
+}
+.navbox-odd {
+  background-color: transparent;
+}
+.navbox-image {
+  padding-left: 0.5em;
+}
+.navbox table {
+  border-spacing: 0;
+}
+.navbox th,
+.navbox td {
+  padding: 0;
+}
+.navbox-title > div,
+.navbox-title {
+  font-weight: bold;
+}
+
+.hlist ul,
+.hlist ol,
+.hlist dl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  list-style-image: none;
+}
+.hlist li,
+.hlist dd,
+.hlist dt {
+  margin: 0;
+  display: inline;
+}
+.hlist li::after,
+.hlist dd::after {
+  content: ' · ';
+  font-weight: bold;
+}
+.hlist li:last-child::after,
+.hlist dd:last-child::after {
+  content: none;
+}
+.hlist dt::after {
+  content: ': ';
+}
+.hlist li ul,
+.hlist li ol {
+  display: inline;
+}
+.hlist li ul::before {
+  content: ' (';
+}
+.hlist li ul::after {
+  content: ')';
+}
+
+/* collapsible toggles */
+.wr_collapse_toggle {
+  float: right;
+  font-weight: normal;
+  font-size: 95%;
+  font-style: normal;
+  text-align: right;
+  margin-left: 0.5em;
+  white-space: nowrap;
+}
+table.wr_collapsed > tbody > tr:not(:first-child),
+table.wr_collapsed > thead + tbody > tr,
+table.wr_collapsed > tr:not(:first-child) {
+  display: none;
+}
+div.wr_collapsed > .mw-collapsible-content,
+ul.wr_collapsed > li:not(:first-child),
+div.wr_collapsed:not(:has(> .mw-collapsible-content)) > :not(:first-child) {
+  display: none;
+}
+
+/* ---------- references ---------- */
+sup,
+sub {
+  line-height: 1em;
+}
+sup.reference,
+.mw-ref {
+  font-size: 80%;
+  font-weight: normal;
+  font-style: normal;
+  white-space: nowrap;
+  vertical-align: super;
+  line-height: 1;
+}
+.mw-references-wrap,
+div.reflist,
+ol.references {
+  font-size: 90%;
+}
+.mw-references-columns,
+.reflist-columns {
+  column-width: 30em;
+}
+.mw-references-columns li,
+.reflist-columns li {
+  break-inside: avoid-column;
+}
+ol.references {
+  margin: 0.3em 0 0.5em 3.2em;
+}
+ol.references li {
+  margin-bottom: 0.1em;
+}
+.mw-cite-backlink {
+  margin-right: 0.3em;
+}
+.reference-text cite,
+cite {
+  font-style: normal;
+}
+.citation q {
+  quotes: '"' '"';
+}
+.div-col {
+  column-width: 30em;
+  font-size: 95%;
+}
+.refbegin {
+  font-size: 90%;
+}
+
+/* ---------- small helpers used inside articles ---------- */
+.nowrap {
+  white-space: nowrap;
+}
+.nobold {
+  font-weight: normal;
+}
+.legend {
+  page-break-inside: avoid;
+  break-inside: avoid-column;
+}
+.legend-color {
+  display: inline-block;
+  min-width: 1.25em;
+  height: 1.25em;
+  line-height: 1.25;
+  margin: 1px 0;
+  text-align: center;
+  border: 1px solid #000;
+  background-color: transparent;
+  color: #000;
+}
+.sister-bar,
+.side-box,
+.portalbox,
+.sistersitebox {
+  border: 1px solid #aaa;
+  background: #f9f9f9;
+  padding: 0.3em;
+  margin: 0.5em 0;
+  font-size: 90%;
+}
+.sistersitebox,
+.side-box.side-box-right,
+.portalbox {
+  float: right;
+  clear: right;
+  margin: 0.5em 0 0.5em 1em;
+  width: 20em;
+}
+.sister-bar ul,
+.portalbox ul {
+  list-style: none;
+  list-style-image: none;
+  margin: 0;
+}
+.sister-bar li {
+  display: inline-block;
+  margin-right: 1em;
+}
+.quotebox {
+  float: right;
+  clear: right;
+  border: 1px solid #aaa;
+  background: #f9f9f9;
+  padding: 0.5em;
+  margin: 0.5em 0 0.8em 1.4em;
+  font-size: 88%;
+  max-width: 30%;
+}
+.mw-kartographer-maplink,
+.geo-nondefault,
+.geo-multi-punct {
+  display: none;
+}
+.mw-empty-elt {
+  display: none;
+}
+.locmap {
+  max-width: 100%;
+}
+
+img:not([src]) {
+  display: none;
+}
+.video-game-reviews {
+  float: right;
+  clear: right;
+  margin: 0 0 1em 1em;
+  font-size: 88%;
+}
+.video-game-reviews table.wikitable {
+  margin: 0 0 0.5em;
+  width: 100%;
+}
+.video-game-reviews .vgr-title {
+  font-weight: bold;
+  text-align: center;
+  font-size: 125%;
+  background: #f2f2f2;
+  border: 1px solid #aaa;
+  padding: 0.2em;
+  margin-bottom: 0.3em;
+}
+
+/* ---------- Contents box ---------- */
+.wr_toc {
+  border: 1px solid #aaa;
+  background-color: #f9f9f9;
+  padding: 5px;
+  font-size: 95%;
+  display: table;
+  margin: 0.5em 0;
+  clear: none;
+}
+.wr_toc_title {
+  text-align: center;
+  direction: ltr;
+}
+.wr_toc_title h2 {
+  display: inline;
+  border: none;
+  padding: 0;
+  font-size: 100%;
+  font-weight: bold;
+  margin: 0;
+}
+.wr_toggle_wrap {
+  font-size: 94%;
+}
+.wr_toc ul {
+  list-style-type: none;
+  list-style-image: none;
+  margin: 0.3em 0 0 0;
+  padding: 0;
+  text-align: left;
+}
+.wr_toc ul ul {
+  margin: 0 0 0 2em;
+}
+.wr_toc.wr_toc_hidden > ul {
+  display: none;
+}
+.wr_tocnumber {
+  color: #000;
+  padding-right: 0.3em;
+}
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 720px) {
+  table.infobox,
+  .infobox,
+  table.sidebar,
+  .sidebar,
+  .quotebox,
+  .sistersitebox,
+  .portalbox {
+    float: none;
+    width: auto !important;
+    max-width: 100%;
+    margin: 0.5em 0;
+  }
+  .wr_body_content figure,
+  div.tright,
+  div.tleft {
+    float: none;
+    margin: 0.5em auto;
+    max-width: 100%;
+  }
+  .wr_body_content table.wikitable,
+  .navbox {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .navbox-group {
+    white-space: normal;
+  }
+  .wr_body_content pre {
+    white-space: pre-wrap;
+  }
+}
