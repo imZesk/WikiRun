@@ -1,0 +1,182 @@
+/* The 2005 browser window that frames the retro game inside the modern shell.
+   Plain CSS on purpose: this chrome is period furniture, not part of the design system. */
+.wr_retro_window {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #0a246a;
+  border-radius: 7px 7px 2px 2px;
+  background: #ece9d8;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 18px 50px -20px rgb(0 0 0 / 0.65);
+  overflow: hidden;
+  font-family: Tahoma, Verdana, "Segoe UI", sans-serif;
+  font-size: 11px;
+  color: #000;
+}
+
+.wr_retro_titlebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  background: linear-gradient(180deg, #3a80f3 0%, #1f5fd8 8%, #0d4bc9 40%, #0a46c4 88%, #08369c 100%);
+  color: #fff;
+  font-weight: bold;
+  font-size: 12px;
+  text-shadow: 1px 1px 0 #0a1f5c;
+  user-select: none;
+}
+
+.wr_retro_titlebar_icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.wr_retro_title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wr_retro_buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.wr_retro_button {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #5d93f5, #2865de);
+  color: #fff;
+  font: bold 11px/1 Tahoma, sans-serif;
+  cursor: default;
+}
+
+.wr_retro_button_close {
+  background: linear-gradient(180deg, #e98a6d, #c4421f);
+}
+
+.wr_retro_menubar {
+  display: flex;
+  gap: 2px;
+  padding: 2px 4px;
+  border-bottom: 1px solid #c5c2b2;
+}
+
+.wr_retro_menubar span {
+  padding: 2px 6px;
+  color: #000;
+}
+
+.wr_retro_menubar span::first-letter {
+  text-decoration: underline;
+}
+
+.wr_retro_addressbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-bottom: 1px solid #a7a6aa;
+  background: #ece9d8;
+}
+
+.wr_retro_nav_button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  color: #555;
+}
+
+.wr_retro_address_label {
+  color: #555;
+}
+
+.wr_retro_address {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wr_retro_go {
+  padding: 1px 8px;
+  border: 1px solid #3c7a2d;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8fd16f, #3f9a28);
+  color: #fff;
+  font-weight: bold;
+}
+
+.wr_retro_viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #f9f9f9;
+  border-top: 1px solid #fff;
+}
+
+.wr_retro_viewport iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #f9f9f9;
+}
+
+.wr_retro_statusbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 22px;
+  border-top: 1px solid #a7a6aa;
+  background: #ece9d8;
+}
+
+.wr_retro_status_cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 8px;
+  border-left: 1px solid #c5c2b2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wr_retro_status_cell:first-child {
+  flex: 1;
+  border-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wr_retro_status_low {
+  color: #c00000;
+  font-weight: bold;
+}
+
+@media (max-width: 640px) {
+  .wr_retro_menubar,
+  .wr_retro_nav_button,
+  .wr_retro_go,
+  .wr_retro_status_hide_narrow {
+    display: none;
+  }
+}
