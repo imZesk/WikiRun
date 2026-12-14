@@ -6,7 +6,9 @@ import { set_unauthorized_handler } from './api/api_client';
 import { AppShell } from './components/app/app_shell';
 import { use_auth } from './hooks/use_auth';
 import { HomePage } from './pages/home_page';
+import { shows_landing } from './shared/landing_route';
 
+const LandingPage = lazy(() => import('./pages/landing_page').then((module) => ({ default: module.LandingPage })));
 const PlayPage = lazy(() => import('./pages/play_page').then((module) => ({ default: module.PlayPage })));
 const ResultPage = lazy(() => import('./pages/result_page').then((module) => ({ default: module.ResultPage })));
 const ReplayPage = lazy(() => import('./pages/replay_page').then((module) => ({ default: module.ReplayPage })));
@@ -57,7 +59,24 @@ function ScrollReset() {
   return null;
 }
 
+function LandingFallback() {
+  return <div className="min-h-dvh bg-black" />;
+}
+
 export function App() {
+  const user = use_auth();
+  const { pathname } = useLocation();
+  // Logged-out visitors at / (and everyone at /welcome) get the landing, outside the app shell.
+  if (shows_landing(pathname, Boolean(user))) {
+    return (
+      <>
+        <UnauthorizedBridge />
+        <Suspense fallback={<LandingFallback />}>
+          <LandingPage />
+        </Suspense>
+      </>
+    );
+  }
   return (
     <AppShell>
       <UnauthorizedBridge />
