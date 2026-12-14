@@ -24,3 +24,13 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# local submission packaging (zip is built outside the repo)
+submission/
+*.zip
+
+# local Claude Code settings
+.claude/settings.local.json
+
+# Claude Code skills/settings (Koala Pro docs must not be published)
+.claude/
