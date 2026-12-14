@@ -10,8 +10,15 @@ import { HomePage } from './pages/home_page';
 const PlayPage = lazy(() => import('./pages/play_page').then((module) => ({ default: module.PlayPage })));
 const ResultPage = lazy(() => import('./pages/result_page').then((module) => ({ default: module.ResultPage })));
 const ReplayPage = lazy(() => import('./pages/replay_page').then((module) => ({ default: module.ReplayPage })));
+const LeaderboardsPage = lazy(() => import('./pages/leaderboards_page').then((module) => ({ default: module.LeaderboardsPage })));
+const PlayersPage = lazy(() => import('./pages/players_page').then((module) => ({ default: module.PlayersPage })));
+const ProfilePage = lazy(() => import('./pages/profile_page').then((module) => ({ default: module.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/settings_page').then((module) => ({ default: module.SettingsPage })));
+const MissionsPage = lazy(() => import('./pages/missions_page').then((module) => ({ default: module.MissionsPage })));
+const AchievementsPage = lazy(() => import('./pages/achievements_page').then((module) => ({ default: module.AchievementsPage })));
 const LoginPage = lazy(() => import('./pages/auth_pages').then((module) => ({ default: module.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/auth_pages').then((module) => ({ default: module.RegisterPage })));
+const CreditsPage = lazy(() => import('./pages/credits_page').then((module) => ({ default: module.CreditsPage })));
 const NotFoundPage = lazy(() => import('./pages/not_found_page').then((module) => ({ default: module.NotFoundPage })));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -61,8 +68,15 @@ export function App() {
           <Route path="/play/:mode" element={<RequireAuth><PlayPage /></RequireAuth>} />
           <Route path="/result/:attempt_id" element={<RequireAuth><ResultPage /></RequireAuth>} />
           <Route path="/replay/:attempt_id" element={<ReplayPage />} />
+          <Route path="/leaderboards" element={<LeaderboardsPage />} />
+          <Route path="/players" element={<PlayersPage />} />
+          <Route path="/u/:nickname" element={<ProfilePage />} />
+          <Route path="/me/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+          <Route path="/missions" element={<RequireAuth><MissionsPage /></RequireAuth>} />
+          <Route path="/achievements" element={<AchievementsPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/credits" element={<CreditsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
