@@ -6,8 +6,10 @@ import { load_article } from './mock_articles';
 import { today_utc, type mock_db } from './mock_db';
 import { challenge_of, expire_if_needed, fail, reply, user_for, type mock_handler } from './mock_server';
 import { seeded_replay_of } from './mock_social';
+import { theme_label_of } from '../shared/themes';
 
-const spoiler_message = "Finish today's daily to watch today's replays";
+const spoiler_message_of = (theme: string | undefined): string =>
+  !theme || theme === 'general' ? "Finish today's daily to watch today's replays" : `Finish today's ${theme_label_of(theme).toLowerCase()} daily to watch its replays`;
 
 async function ref(title: string): Promise<title_ref> {
   const article = await load_article(title);
@@ -40,7 +42,7 @@ async function find_replay(db: mock_db, attempt_id: string, token: string | null
     if (attempt.mode === 'daily' && challenge.utc_date === today && viewer?.user_id !== attempt.user_id) {
       const own = viewer ? db.attempts.find((item) => item.user_id === viewer.user_id && item.challenge_id === challenge.challenge_id) : undefined;
       if (own) expire_if_needed(own);
-      if (!own || own.status === 'active') return { status: 403, error: 'forbidden', message: spoiler_message };
+      if (!own || own.status === 'active') return { status: 403, error: 'forbidden', message: spoiler_message_of(challenge.theme) };
     }
     const started = Date.parse(attempt.started_at);
     const elapsed_ms = attempt.elapsed_ms ?? 0;
@@ -60,6 +62,8 @@ async function find_replay(db: mock_db, attempt_id: string, token: string | null
       data: {
         attempt_id,
         mode: attempt.mode,
+        theme: challenge.theme ?? 'general',
+        theme_label: theme_label_of(challenge.theme),
         status: attempt.status,
         score: attempt.score ?? 0,
         hops: attempt.hops,
@@ -79,10 +83,10 @@ async function find_replay(db: mock_db, attempt_id: string, token: string | null
   const seeded = seeded_replay_of(db, attempt_id);
   if (!seeded) return { status: 404, error: 'not_found', message: 'replay not found' };
   if (seeded.utc_date === today && viewer?.user_id !== seeded.user_id) {
-    const daily = db.challenges.find((item) => item.mode === 'daily' && item.utc_date === today);
+    const daily = db.challenges.find((item) => item.mode === 'daily' && item.utc_date === today && (item.theme ?? 'general') === 'general');
     const own = viewer && daily ? db.attempts.find((item) => item.user_id === viewer.user_id && item.challenge_id === daily.challenge_id) : undefined;
     if (own) expire_if_needed(own);
-    if (!own || own.status === 'active') return { status: 403, error: 'forbidden', message: spoiler_message };
+    if (!own || own.status === 'active') return { status: 403, error: 'forbidden', message: spoiler_message_of('general') };
   }
   const clicks = seeded.route.slice(1);
   const offsets = spread_offsets(clicks.length, seeded.elapsed_ms, seeded.status === 'won', attempt_id);
@@ -92,6 +96,8 @@ async function find_replay(db: mock_db, attempt_id: string, token: string | null
     data: {
       attempt_id,
       mode: seeded.mode,
+      theme: 'general',
+      theme_label: 'General',
       status: seeded.status,
       score: seeded.score,
       hops: clicks.length,

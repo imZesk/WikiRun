@@ -6,6 +6,8 @@ from app.importer.candidate_importer import build_candidates, build_category_que
 from app.importer.candidate_store import active_candidates, candidate_validation_error, persist_and_activate
 from app.importer.sparql_client import sparql_error
 from app.models import candidate_snapshot_model
+from app.challenge.themes import in_theme, themes
+from app.importer.candidate_importer import curated, source_query_hash
 from app.seed.seed_loader import candidate_pool_path, ensure_candidate_pool
 
 
@@ -68,8 +70,34 @@ def test_committed_pool_seed_loads(database):
     query_hash, candidates = read_pool_file(candidate_pool_path)
     assert len(candidates) >= 300
     assert len({row["category"] for row in candidates}) >= 10
-    assert all(row["sitelinks"] >= 50 and row["enwiki_title"] and row["qid"].startswith("Q") for row in candidates)
+    assert all(row["sitelinks"] >= 15 and row["enwiki_title"] and row["qid"].startswith("Q") for row in candidates)
     snapshot_id = ensure_candidate_pool()
     assert snapshot_id is not None
     assert ensure_candidate_pool() == snapshot_id  # idempotent
     assert len(active_candidates()[1]) == len(candidates)
+
+
+def test_curated_categories_keep_their_own_threshold():
+    query = build_category_query(curated("video_game_character", ["Mario", "Lara Croft"], min_sitelinks=15), 50)
+    assert 'VALUES ?title { "Mario"@en "Lara Croft"@en }' in query and "FILTER(?links >= 15)" in query
+
+
+def test_every_theme_has_categories_and_a_big_enough_committed_pool():
+    known = {query.category for query in category_queries}
+    _hash, candidates = read_pool_file(candidate_pool_path)
+    for theme in themes:
+        assert theme.categories <= known, theme.theme
+        size = sum(1 for row in candidates if in_theme(theme.theme, row["category"]))
+        assert size >= 60, f"{theme.theme}: only {size} candidates"
+
+
+def test_outdated_active_pool_is_replaced_by_the_committed_seed(database):
+    old = [{"qid": "Q17", "enwiki_title": "Japan", "label_en": "Japan", "sitelinks": 300, "category": "country"},
+           {"qid": "Q49740", "enwiki_title": "Minecraft", "label_en": "Minecraft", "sitelinks": 90, "category": "video_game"}]
+    old_id = persist_and_activate(old, "seed", "old_hash", min_candidates=2)
+    seed_hash, candidates = read_pool_file(candidate_pool_path)
+    assert ensure_candidate_pool() == old_id  # without the current hash nothing changes
+    assert seed_hash == source_query_hash(50)  # the committed seed matches the current category queries
+    new_id = ensure_candidate_pool(current_query_hash=seed_hash)
+    assert new_id != old_id and len(active_candidates()[1]) == len(candidates)
+    assert ensure_candidate_pool(current_query_hash=seed_hash) == new_id

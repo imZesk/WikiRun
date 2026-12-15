@@ -157,6 +157,8 @@ export interface heatmap_day {
   /** 0 = no daily, 1 = finished (lost), 2 = won */
   value: number;
   score?: number | null;
+  /** How many themed dailies were finished that day. */
+  themes_completed?: number;
 }
 
 export interface heatmap_response {
@@ -169,7 +171,9 @@ export interface heatmap_response {
 
 export interface public_attempt {
   attempt_id: string;
-  mode: 'daily' | 'practice';
+  mode: 'daily' | 'practice' | 'duel';
+  theme?: string;
+  theme_label?: string;
   status: string;
   score: number | null;
   hops: number;
@@ -211,6 +215,7 @@ export interface today_finisher extends player_card {
   rank?: number;
   /** Opens /replay/:attempt_id (spoiler-guarded by the server). */
   attempt_id?: string;
+  theme?: string;
   status: string;
   score: number | null;
   hops: number;
@@ -240,4 +245,10 @@ export interface medal_catalog_item {
   label_es?: string;
   icon_url?: string;
   file?: string;
+}
+
+export interface today_finishers_response extends paged<today_finisher> {
+  utc_date?: string;
+  theme?: string;
+  theme_label?: string;
 }

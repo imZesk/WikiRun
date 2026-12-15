@@ -1,4 +1,4 @@
-import type { attempt_status, title_ref } from '../api/api_types';
+import type { attempt_mode, attempt_status, title_ref } from '../api/api_types';
 
 /** mm:ss for a countdown; never negative. */
 export function format_countdown(remaining_ms: number): string {
@@ -55,17 +55,17 @@ export function status_label(status: attempt_status): string {
   }
 }
 
-const status_marks: Record<attempt_status, string> = {
-  won: '✅',
-  lost: '❌',
-  expired: '⏱️',
-  abandoned: '🏳️',
-  active: '…',
+const status_words: Record<attempt_status, string> = {
+  won: 'won',
+  lost: 'lost',
+  expired: 'out of time',
+  abandoned: 'gave up',
+  active: 'in progress',
 };
 
 /**
- * Spoiler-free share text: no article titles, only outcome numbers.
- * e.g. "WikiRun 2026-12-02 ✅ 5 clicks · 94 s · 656 pts"
+ * Spoiler-free share text: no article titles, only outcome numbers, plain words (no emoji).
+ * e.g. "WikiRun 2026-12-02 · won · 5 clicks · 94 s · 656 pts"
  */
 export function build_share_text(input: {
   label: string;
@@ -74,9 +74,29 @@ export function build_share_text(input: {
   elapsed_ms: number;
   score: number;
 }): string {
-  const mark = status_marks[input.status];
+  const word = status_words[input.status] ?? String(input.status);
   const click_word = input.hops === 1 ? 'click' : 'clicks';
-  return `WikiRun ${input.label} ${mark} ${input.hops} ${click_word} · ${elapsed_seconds(input.elapsed_ms)} s · ${input.score} pts`;
+  return `WikiRun ${input.label} · ${word} · ${input.hops} ${click_word} · ${elapsed_seconds(input.elapsed_ms)} s · ${input.score} pts`;
+}
+
+/**
+ * Subtitle of a race result, true for that mode and status: only a finished daily (won, lost or expired) counts for
+ * the daily streak; practice never does; a practice race you give up does not count as played for missions.
+ */
+export function result_subtitle(mode: attempt_mode | null | undefined, status: attempt_status): string {
+  const daily = (mode ?? 'daily') === 'daily';
+  if (status === 'won') {
+    return daily
+      ? 'Fewer clicks beat speed. This daily counts for your streak'
+      : 'Fewer clicks beat speed. See how your route compares with the short one';
+  }
+  if (status === 'abandoned') {
+    return daily
+      ? 'A daily you give up does not count for the streak. Your clicks still count for missions'
+      : 'A practice race you give up does not count as played. Practice never affects the daily streak';
+  }
+  if (!daily) return 'Practice races count for missions, never for the daily streak';
+  return status === 'expired' ? 'Out of time, but a finished daily still counts for your streak' : 'A finished daily still counts for your streak';
 }
 
 /** UTC date (YYYY-MM-DD) of an ISO timestamp. */

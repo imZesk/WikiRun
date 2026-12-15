@@ -21,7 +21,8 @@ import { use_replay_bridge } from '../hooks/use_replay_bridge';
 import { use_profile } from '../hooks/use_social';
 import { format_clock, format_long_date, plain_title } from '../shared/format_utils';
 import { replay_game_url, replay_speeds, type replay_speed, type replay_state_event } from '../shared/game_bridge';
-import { ModeBadge, StatusBadge } from '../components/app/race_badges';
+import { ModeBadge, StatusBadge, ThemeBadge } from '../components/app/race_badges';
+import { theme_catalog, theme_list } from '../shared/themes';
 
 function step_offsets(data: replay): number[] {
   return [0, ...data.steps.map((step) => Math.max(0, step.offset_ms))];
@@ -36,6 +37,7 @@ function ReplayHeader({ data }: { data: replay }) {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={data.status} />
           <ModeBadge mode={data.mode} />
+          {data.theme && (data.mode === 'daily' || data.theme !== 'general') ? <ThemeBadge theme={data.theme} label={data.theme_label} /> : null}
           <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
             <Calendar className="size-4" aria-hidden="true" />
             {format_long_date(data.utc_date)}
@@ -213,18 +215,21 @@ function ReplayPlayer({ data }: { data: replay }) {
   );
 }
 
-function SpoilerLocked() {
+function SpoilerLocked({ message }: { message: string }) {
   const user = use_auth();
+  // The server names the theme ("Finish today's video games daily…"); General otherwise.
+  const lower = message.toLowerCase();
+  const theme = theme_list.find((item) => item.id !== 'general' && lower.includes(item.label.toLowerCase()))?.id ?? 'general';
   return (
     <LayoutContainer width="narrow" gap={4}>
       <EmptyState>
         <EmptyStateMedia><Lock /></EmptyStateMedia>
-        <EmptyStateTitle>No spoilers before you play</EmptyStateTitle>
+        <EmptyStateTitle><h1>No spoilers before you play</h1></EmptyStateTitle>
         <EmptyStateDescription>
-          Finish today’s daily to watch today’s replays. Practice races and past dailies are open to everyone.
+          {message.replace(/\.$/, '').replace(/'/g, '’')}. Practice races and past dailies are open to everyone.
         </EmptyStateDescription>
         <EmptyStateActions>
-          <Button asChild><Link to="/play/daily">Play today’s daily</Link></Button>
+          <Button asChild><Link to={`/play/daily?theme=${theme}`}>Play today’s {theme === 'general' ? 'daily' : `${theme_catalog[theme].label.toLowerCase()} daily`}</Link></Button>
           {user ? null : <Button variant="outline" asChild><Link to={`/login?next=${encodeURIComponent(window.location.pathname)}`}>Log in</Link></Button>}
         </EmptyStateActions>
       </EmptyState>
@@ -247,16 +252,16 @@ export function ReplayPage() {
       </LayoutContainer>
     );
   }
-  if (query.error instanceof api_error && query.error.status_code === 403) return <SpoilerLocked />;
+  if (query.error instanceof api_error && query.error.status_code === 403) return <SpoilerLocked message={query.error.message || 'Finish today’s daily to watch today’s replays'} />;
   if (!query.data) {
     return (
       <LayoutContainer width="narrow" gap={4}>
         <EmptyState>
           <EmptyStateMedia><FilmStrip /></EmptyStateMedia>
-          <EmptyStateTitle>Replay not available</EmptyStateTitle>
+          <EmptyStateTitle><h1>Replay not available</h1></EmptyStateTitle>
           <EmptyStateDescription>
             {query.error instanceof api_error && query.error.status_code === 404
-              ? 'This race does not exist or is still running. Replays open as soon as a race is over.'
+              ? 'This race does not exist or is still running. Replays open as soon as a race is over'
               : error_message(query.error)}
           </EmptyStateDescription>
           <EmptyStateActions>

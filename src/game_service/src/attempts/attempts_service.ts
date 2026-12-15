@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -18,11 +19,13 @@ import { normalize_title, same_title } from '../common/wiki_title.js';
 import { knowledge_client } from '../knowledge/knowledge_client.js';
 import { outbox_dispatcher } from '../outbox/outbox_dispatcher.js';
 import { build_attempt_finished_event } from '../outbox/outbox_events.js';
+import { DEFAULT_THEME, theme_label, theme_or_default } from '../themes/themes.js';
 import type { attempt_entity, attempt_status } from './attempt_entity.js';
 import { attempts_store, type attempts_tx } from './attempts_store.js';
 import type { article_ref, attempt_article, attempt_result, attempt_state, submit_move_dto } from './dto/attempt_dtos.js';
 import { compute_score, deadline_ms, elapsed_ms_between, is_expired, pin_date_for, remaining_ms } from './game_rules.js';
 import type { move_entity } from './move_entity.js';
+import { duel_hooks } from './duel_hooks.js';
 
 type move_tx_result =
   | { kind: 'applied'; attempt: attempt_entity; challenge: challenge_entity; moves: move_entity[] }
@@ -42,17 +45,19 @@ export class attempts_service {
     private readonly challenges: challenges_service,
     private readonly time: clock,
     private readonly outbox: outbox_dispatcher,
+    @Optional() private readonly duels?: duel_hooks,
   ) {}
 
   // ---------------------------------------------------------------- create
-  async create_attempt(user: auth_user, mode: 'daily' | 'practice'): Promise<attempt_state> {
+  // daily: the single ranked attempt of today's daily of that theme; practice: random verified pair (of the theme, if given).
+  async create_attempt(user: auth_user, mode: 'daily' | 'practice', theme: string = DEFAULT_THEME): Promise<attempt_state> {
     let challenge: challenge_entity;
     if (mode === 'daily') {
-      challenge = await this.challenges.get_or_create_daily(this.time.now());
+      challenge = await this.challenges.get_or_create_daily(this.time.now(), theme);
       const existing = await this.store.find_daily_attempt(user.user_id, challenge.challenge_id);
-      if (existing) throw new ConflictException(`you already played today's race (attempt ${existing.attempt_id})`);
+      if (existing) throw new ConflictException(`${already_played_message(theme)} (attempt ${existing.attempt_id})`);
     } else {
-      challenge = await this.challenges.create_practice();
+      challenge = await this.challenges.create_practice(theme, this.time.now());
     }
 
     // started_at is taken after challenge generation, which may take a while on a cold day.
@@ -74,12 +79,12 @@ export class attempts_service {
     try {
       await this.store.insert_attempt(attempt);
     } catch (err) {
-      if (is_unique_violation(err)) throw new ConflictException("you already played today's race");
+      if (is_unique_violation(err)) throw new ConflictException(already_played_message(theme));
       // validly signed token whose account no longer exists (e.g. database reset)
       if (is_foreign_key_violation(err)) throw new UnauthorizedException('account no longer exists, please log in again');
       throw err;
     }
-    this.logger.log({ message: 'attempt started', attempt_id: attempt.attempt_id, mode, challenge_id: challenge.challenge_id });
+    this.logger.log({ message: 'attempt started', attempt_id: attempt.attempt_id, mode, theme, challenge_id: challenge.challenge_id });
     return this.build_state(attempt, challenge, []);
   }
 
@@ -172,6 +177,9 @@ export class attempts_service {
           return { kind: 'expired' };
         }
 
+        // arena duels: both attempts start at the match's starts_at, after a countdown
+        if (now.getTime() < attempt.started_at.getTime()) throw new ConflictException('the race has not started yet');
+
         if (attempt.version !== input.expected_version) {
           throw new ConflictException(`version mismatch: expected ${input.expected_version}, current ${attempt.version}`);
         }
@@ -217,7 +225,7 @@ export class attempts_service {
         const all_moves = moves.some((m) => m.request_id === move.request_id) ? moves : [...moves, move];
         if (status !== 'active') {
           const route_titles = build_route(challenge, all_moves).map((step) => step.title);
-          await tx.insert_outbox_event(build_attempt_finished_event(updated, challenge, route_titles, user.nickname));
+          await emit_finished(tx, updated, challenge, route_titles, user.nickname);
         }
         return { kind: 'applied', attempt: updated, challenge, moves: all_moves };
       });
@@ -240,6 +248,7 @@ export class attempts_service {
         throw new GoneException('attempt has expired');
       case 'applied':
         if (result.attempt.status !== 'active') this.log_finished(result.attempt);
+        if (this.duels) await this.duels.after_move(result.attempt);
         return this.build_state(result.attempt, result.challenge, result.moves);
     }
   }
@@ -274,7 +283,7 @@ export class attempts_service {
       await tx.save_attempt(updated);
       const moves = await tx.find_moves(attempt_id);
       const route_titles = build_route(challenge, moves).map((step) => step.title);
-      await tx.insert_outbox_event(build_attempt_finished_event(updated, challenge, route_titles, user.nickname));
+      await emit_finished(tx, updated, challenge, route_titles, user.nickname);
       return { kind: 'applied', attempt: updated, challenge };
     });
 
@@ -282,6 +291,7 @@ export class attempts_service {
     if (result.kind === 'finished') throw new GoneException('attempt is already finished');
     if (result.kind === 'expired') throw new GoneException('attempt has expired');
     this.log_finished(result.attempt);
+    if (this.duels) await this.duels.after_abandon(result.attempt);
     const moves = await this.store.find_moves(attempt_id);
     return this.build_state(result.attempt, result.challenge, moves);
   }
@@ -297,6 +307,8 @@ export class attempts_service {
     return {
       attempt_id: attempt.attempt_id,
       mode: attempt.mode,
+      theme: theme_or_default(challenge.theme),
+      theme_label: theme_label(challenge.theme),
       status: attempt.status,
       score: attempt.score ?? 0,
       hops: attempt.hops,
@@ -316,6 +328,7 @@ export class attempts_service {
   // ---------------------------------------------------------------- hint
   async get_hint(user: auth_user, attempt_id: string): Promise<{ hint_text: string; source: 'llm' | 'heuristic' }> {
     const { attempt, challenge } = await this.load_owned(user, attempt_id);
+    if (attempt.mode === 'duel') throw new ForbiddenException('hints are not available in ranked matches');
     if (attempt.mode !== 'practice') throw new ForbiddenException('hints are only available in practice races');
     if (attempt.status !== 'active') throw new GoneException('attempt is already finished');
     const moves = await this.store.find_moves(attempt_id);
@@ -342,6 +355,8 @@ export class attempts_service {
     return {
       attempt_id: attempt.attempt_id,
       mode: attempt.mode,
+      theme: theme_or_default(challenge.theme),
+      theme_label: theme_label(challenge.theme),
       status: attempt.status,
       version: attempt.version,
       hops: attempt.hops,
@@ -378,7 +393,7 @@ export class attempts_service {
     await tx.save_attempt(expired);
     const moves = await tx.find_moves(attempt.attempt_id);
     const route_titles = build_route(challenge, moves).map((step) => step.title);
-    await tx.insert_outbox_event(build_attempt_finished_event(expired, challenge, route_titles, user.nickname));
+    await emit_finished(tx, expired, challenge, route_titles, user.nickname);
   }
 
   private log_finished(attempt: attempt_entity): void {
@@ -390,6 +405,17 @@ export class attempts_service {
       score: attempt.score,
     });
   }
+}
+
+// attempt_finished drives streaks, missions and stats in social_service: arena (duel) attempts never emit it,
+// the arena module reports the match as arena_match_finished instead.
+async function emit_finished(tx: attempts_tx, attempt: attempt_entity, challenge: challenge_entity, route_titles: string[], nickname: string): Promise<void> {
+  if (attempt.mode === 'duel') return;
+  await tx.insert_outbox_event(build_attempt_finished_event(attempt, challenge, route_titles, nickname));
+}
+
+function already_played_message(theme: string): string {
+  return theme === DEFAULT_THEME ? "you already played today's race" : `you already played today's ${theme_label(theme)} race`;
 }
 
 export function build_route(challenge: challenge_entity, moves: move_entity[]): article_ref[] {

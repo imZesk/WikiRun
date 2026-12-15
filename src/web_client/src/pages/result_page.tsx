@@ -20,11 +20,13 @@ import { replay_path } from '../components/app/replay_button';
 import { use_auth } from '../hooks/use_auth';
 import { use_document_title } from '../hooks/use_document_title';
 import { take_reward_snapshot } from '../hooks/use_rewards';
-import { build_share_text, elapsed_seconds } from '../shared/format_utils';
+import { build_share_text, elapsed_seconds, result_subtitle } from '../shared/format_utils';
 import { achievement_icon_url } from '../shared/geo_data';
 import { diff_rewards, has_rewards, load_baseline, rewards_to_diff, type reward_diff } from '../shared/reward_diff';
 import { level_progress } from '../shared/social_format';
-import { ModeBadge, StatusBadge } from '../components/app/race_badges';
+import { ModeBadge, StatusBadge, ThemeBadge } from '../components/app/race_badges';
+import { use_today_all } from '../hooks/use_social';
+import { theme_label_of } from '../shared/themes';
 
 function RouteLine({ route, highlight_last = true }: { route: title_ref[]; highlight_last?: boolean }) {
   return (
@@ -119,7 +121,7 @@ function RewardsCard({ diff, settled, xp_now, catalog }: { diff: reward_diff | n
     <Card>
       <CardHeader>
         <CardTitle>Rewards</CardTitle>
-        <CardDescription>{has_rewards(diff) ? 'What this race earned you.' : 'Nothing new this time. Missions still count your clicks.'}</CardDescription>
+        <CardDescription>{has_rewards(diff) ? 'What this race earned you' : 'Nothing new this time. Missions still count your clicks'}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex items-end gap-3">
@@ -173,7 +175,7 @@ function RewardsCard({ diff, settled, xp_now, catalog }: { diff: reward_diff | n
           </div>
         ) : null}
         {diff.streak_after > 0 ? (
-          <p className="text-sm text-muted-foreground">Daily streak: <b className="text-foreground">{diff.streak_after} {diff.streak_after === 1 ? 'day' : 'days'}</b>.</p>
+          <p className="text-sm text-muted-foreground">Daily streak: <b className="text-foreground">{diff.streak_after} {diff.streak_after === 1 ? 'day' : 'days'}</b></p>
         ) : null}
       </CardContent>
     </Card>
@@ -188,6 +190,7 @@ export function ResultPage() {
   const catalog = useQuery({ queryKey: ['achievements', 'catalog'], queryFn: social_api.get_achievement_catalog, staleTime: Infinity });
   const { diff, settled, fresh } = use_reward_diff(attempt_id, user?.nickname, Boolean(result.data));
   const my_profile = useQuery({ queryKey: ['me', 'profile', user?.user_id, 'result', settled], queryFn: social_api.get_my_profile, enabled: Boolean(user) && settled });
+  const today_all = use_today_all();
   const [copied, set_copied] = useState(false);
   const toasted = useRef(false);
   use_document_title('Race result');
@@ -195,7 +198,11 @@ export function ResultPage() {
   useEffect(() => {
     if (!diff || !settled || toasted.current) return;
     toasted.current = true;
-    if (!fresh || !has_rewards(diff)) return;
+    if (!fresh) return;
+    // social_service has counted the race now: boards and profile (streak, heatmap) can show it.
+    void client.invalidateQueries({ queryKey: ['leaderboards'] });
+    void client.invalidateQueries({ queryKey: ['profile'] });
+    if (!has_rewards(diff)) return;
     void client.invalidateQueries({ queryKey: ['me'] });
     // newest toast is in front: missions first, achievements, then XP on top
     const completed = diff.mission_changes.filter((change) => change.completed_now);
@@ -235,7 +242,11 @@ export function ResultPage() {
   const data = result.data;
   const target = data.route[data.route.length - 1];
   const won = data.status === 'won';
-  const label = data.mode === 'practice' ? 'practice' : (data.utc_date ?? '');
+  const is_daily = (data.mode ?? 'daily') === 'daily';
+  const theme_name = theme_label_of(data.theme, data.theme_label);
+  const label = data.mode === 'practice' ? 'practice' : `${data.utc_date ?? ''} ${theme_name.toLowerCase()}`.trim();
+  // Next themed daily still open today, so a runner can chain the five.
+  const next_daily = is_daily ? (today_all.data?.items ?? []).find((item) => item.theme !== data.theme && item.my_status === null) : undefined;
   const share = build_share_text({ label, status: data.status, hops: data.hops, elapsed_ms: data.elapsed_ms, score: data.score });
   const copy = async (): Promise<void> => {
     try {
@@ -251,19 +262,24 @@ export function ResultPage() {
     <LayoutContainer width="default" gap={6}>
       <PageHeader>
         <PageHeaderContent>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={data.status} />
             <ModeBadge mode={data.mode ?? 'daily'} />
+            {data.theme && (is_daily || data.theme !== 'general') ? <ThemeBadge theme={data.theme} label={data.theme_label} /> : null}
           </div>
           <PageHeaderHeading>
             {won ? `You reached ${target?.display_title ?? 'the target'}` : data.status === 'abandoned' ? 'You gave up this one' : 'The clock won this time'}
           </PageHeaderHeading>
-          <PageHeaderDescription>{won ? 'Fewer clicks beat speed. See how your route compares with the short one.' : 'Every race counts towards your missions and the daily streak (if you finished it).'}</PageHeaderDescription>
+          <PageHeaderDescription>{result_subtitle(data.mode, data.status)}</PageHeaderDescription>
         </PageHeaderContent>
-        <PageHeaderActions>
+        <PageHeaderActions stretch>
           <Button variant="outline" asChild><Link to={replay_path(data.attempt_id)}><PlayCircle /> Watch replay</Link></Button>
-          <Button variant="outline" asChild><Link to="/leaderboards"><Trophy /> Leaderboards</Link></Button>
-          <Button asChild><Link to="/play/practice"><Shuffle /> Practice race</Link></Button>
+          <Button variant="outline" asChild><Link to={is_daily && data.theme ? `/leaderboards?tab=today&theme=${data.theme}` : '/leaderboards'}><Trophy /> Leaderboards</Link></Button>
+          {next_daily ? (
+            <Button asChild><Link to={`/play/daily?theme=${next_daily.theme}`}>Next daily: {theme_label_of(next_daily.theme, next_daily.theme_label)} <ArrowRight /></Link></Button>
+          ) : (
+            <Button asChild><Link to="/play/practice"><Shuffle /> Practice race</Link></Button>
+          )}
         </PageHeaderActions>
       </PageHeader>
 
@@ -303,7 +319,7 @@ export function ResultPage() {
           <Card>
             <CardHeader>
               <CardTitle>Share</CardTitle>
-              <CardDescription>No spoilers: only the numbers.</CardDescription>
+              <CardDescription>No spoilers, only the numbers</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <code className="flex-1 rounded-sm bg-muted px-3 py-2 font-mono text-sm text-foreground">{share}</code>
@@ -316,7 +332,7 @@ export function ResultPage() {
           <Card variant="outline">
             <CardContent className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
               <Sparkle className="size-5 shrink-0 text-brand" />
-              <span>Your profile, streak and heatmap update as soon as the race is counted.</span>
+              <span>Your profile, streak and heatmap update as soon as the race is counted</span>
             </CardContent>
           </Card>
         </div>

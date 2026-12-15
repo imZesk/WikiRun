@@ -96,6 +96,26 @@ def test_generate_challenge(api):
     assert api.post("/internal/generate_challenge", json={"seed": "x", "min_hops": 4, "max_hops": 2}).status_code == 422
 
 
+def test_generate_challenge_accepts_a_theme(api, race_world):
+    ensure_verified_pairs()
+    race_world.down = True
+    body = api.post("/internal/generate_challenge", json={"seed": "2026-12-02", "theme": "video_games"}).json()
+    assert body["theme"] == "video_games" and body["source"] == "seed"
+    fast = api.post("/internal/generate_challenge", json={"seed": "2026-12-09", "theme": "pop_culture", "allow_live": False}).json()
+    assert fast["theme"] == "pop_culture" and fast["source"] == "seed"
+    bad = api.post("/internal/generate_challenge", json={"seed": "2026-12-02", "theme": "cooking"})
+    assert bad.status_code == 422
+
+
+def test_themes_endpoint(api):
+    ensure_verified_pairs()
+    items = api.get("/internal/themes").json()["items"]
+    assert [item["theme"] for item in items] == ["general", "video_games", "pop_culture", "science_nature", "history_geography"]
+    by_theme = {item["theme"]: item for item in items}
+    assert by_theme["general"]["candidate_count"] == 2 and by_theme["video_games"]["candidate_count"] == 1
+    assert by_theme["general"]["label"] == "General" and by_theme["general"]["verified_pair_count"] >= 30
+
+
 def test_generate_challenge_offline_uses_seed_pairs(api, race_world):
     ensure_verified_pairs()
     race_world.down = True

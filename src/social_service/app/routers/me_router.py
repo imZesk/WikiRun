@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -12,10 +12,10 @@ from starlette.concurrency import run_in_threadpool
 from app.catalogs import get_catalogs, validate_location
 from app.clock import next_midnight, next_week_start, utc_now, utc_today, week_key
 from app.config import get_settings
-from app.db import get_session
-from app.deps import current_profile
+from app.db import get_session, session_scope
+from app.deps import current_profile, load_profile, nickname_header, required_user_id
 from app.domain.missions import active_missions
-from app.domain.progression import evaluate_achievements, grant_xp, lock_stats, reward_log
+from app.domain.progression import evaluate_achievements, grant_xp, lock_stats, reward_log, settle_expired_missions
 from app.models import profile, race_result, user_mission_progress, user_stats
 from app.schemas import profile_patch
 from app.uploads import delete_media, process_image, store_media, upload_error
@@ -47,6 +47,7 @@ def _me_view(session: Session, owner: profile) -> dict:
 
 @me_router.get("/profile")
 def get_my_profile(owner: profile = Depends(current_profile), session: Session = Depends(get_session, scope="function")) -> dict:
+    settle_expired_missions(session, owner.user_id, utc_today(), utc_now())
     return _me_view(session, owner)
 
 
@@ -96,7 +97,22 @@ def _check_customiser(session: Session, owner: profile) -> None:
     evaluate_achievements(session, stats, utc_now(), None)
 
 
-async def _upload(kind: str, file: UploadFile, request: Request, owner: profile, session: Session) -> dict:
+def _set_media(kind: str, user_id: str, raw_nickname: str | None, name: str | None) -> str | None:
+    """Point the profile's avatar/banner at `name` in its own transaction; returns the previous file name once the
+    change is committed (blocking DB work: always called from a worker thread)."""
+    column = "avatar_file" if kind == "avatar" else "banner_file"
+    with session_scope() as session:
+        owner = load_profile(session, user_id, raw_nickname)
+        previous = getattr(owner, column)
+        setattr(owner, column, name)
+        owner.updated_at = utc_now()
+        session.flush()
+        if name is not None:
+            _check_customiser(session, owner)
+    return previous
+
+
+async def _upload(kind: str, file: UploadFile, request: Request, user_id: str, raw_nickname: str | None) -> dict:
     settings = get_settings()
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > settings.max_upload_bytes + 64 * 1024:
@@ -107,46 +123,45 @@ async def _upload(kind: str, file: UploadFile, request: Request, owner: profile,
     except upload_error as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from None
     name = await run_in_threadpool(store_media, settings.media_dir, kind, encoded)
-    column = "avatar_file" if kind == "avatar" else "banner_file"
-    previous = getattr(owner, column)
-    setattr(owner, column, name)
-    owner.updated_at = utc_now()
-    session.flush()
-    _check_customiser(session, owner)
-    delete_media(settings.media_dir, previous)
+    try:
+        previous = await run_in_threadpool(_set_media, kind, user_id, raw_nickname, name)
+    except BaseException:
+        await run_in_threadpool(delete_media, settings.media_dir, name)  # nothing references the new file
+        raise
+    # the old file goes only after the commit: a failed transaction keeps the profile pointing at an existing file
+    await run_in_threadpool(delete_media, settings.media_dir, previous)
     return {f"{kind}_url": f"/media/{name}", "file": name, "content_type": "image/webp", "bytes": len(encoded)}
 
 
 @me_router.post("/avatar")
-async def upload_avatar(request: Request, file: UploadFile = File(...), owner: profile = Depends(current_profile),
-                        session: Session = Depends(get_session, scope="function")) -> dict:
-    return await _upload("avatar", file, request, owner, session)
+async def upload_avatar(request: Request, file: UploadFile = File(...), user_id: str = Depends(required_user_id),
+                        x_user_nickname: str | None = Header(default=None, alias=nickname_header)) -> dict:
+    return await _upload("avatar", file, request, user_id, x_user_nickname)
 
 
 @me_router.post("/banner")
-async def upload_banner(request: Request, file: UploadFile = File(...), owner: profile = Depends(current_profile),
-                        session: Session = Depends(get_session, scope="function")) -> dict:
-    return await _upload("banner", file, request, owner, session)
+async def upload_banner(request: Request, file: UploadFile = File(...), user_id: str = Depends(required_user_id),
+                        x_user_nickname: str | None = Header(default=None, alias=nickname_header)) -> dict:
+    return await _upload("banner", file, request, user_id, x_user_nickname)
 
 
-def _delete(kind: str, owner: profile, session: Session) -> dict:
-    column = "avatar_file" if kind == "avatar" else "banner_file"
-    previous = getattr(owner, column)
-    setattr(owner, column, None)
-    owner.updated_at = utc_now()
-    session.flush()
-    delete_media(get_settings().media_dir, previous)
+def _delete(kind: str, user_id: str, raw_nickname: str | None) -> dict:
+    previous = _set_media(kind, user_id, raw_nickname, None)
+    delete_media(get_settings().media_dir, previous)  # after the commit
     return {"deleted": previous is not None}
 
 
+# sync handlers: FastAPI runs them in its threadpool, so the blocking DB work stays off the event loop
 @me_router.delete("/avatar")
-def delete_avatar(owner: profile = Depends(current_profile), session: Session = Depends(get_session, scope="function")) -> dict:
-    return _delete("avatar", owner, session)
+def delete_avatar(user_id: str = Depends(required_user_id),
+                  x_user_nickname: str | None = Header(default=None, alias=nickname_header)) -> dict:
+    return _delete("avatar", user_id, x_user_nickname)
 
 
 @me_router.delete("/banner")
-def delete_banner(owner: profile = Depends(current_profile), session: Session = Depends(get_session, scope="function")) -> dict:
-    return _delete("banner", owner, session)
+def delete_banner(user_id: str = Depends(required_user_id),
+                  x_user_nickname: str | None = Header(default=None, alias=nickname_header)) -> dict:
+    return _delete("banner", user_id, x_user_nickname)
 
 
 def _mission_view(mission, period_key: str, row: user_mission_progress | None) -> dict:  # noqa: ANN001
@@ -161,6 +176,7 @@ def _mission_view(mission, period_key: str, row: user_mission_progress | None) -
 @me_router.get("/missions")
 def get_missions(owner: profile = Depends(current_profile), session: Session = Depends(get_session, scope="function")) -> dict:
     today = utc_today()
+    settle_expired_missions(session, owner.user_id, today, utc_now())
     active = active_missions(today)
     rows = {(row.mission_id, row.period_key): row for row in session.scalars(select(user_mission_progress).where(
         user_mission_progress.user_id == owner.user_id,
@@ -177,6 +193,7 @@ def get_missions(owner: profile = Depends(current_profile), session: Session = D
 @me_router.post("/missions/{mission_id}/claim")
 def claim_mission(mission_id: str, owner: profile = Depends(current_profile), session: Session = Depends(get_session, scope="function")) -> dict:
     today = utc_today()
+    settle_expired_missions(session, owner.user_id, today, utc_now())
     match = next(((mission, key) for mission, key in active_missions(today) if mission.id == mission_id), None)
     if match is None:
         raise HTTPException(status_code=404, detail="mission is not active today")

@@ -38,7 +38,11 @@ import {
 import { status_label, wikipedia_url } from '../shared/format_utils';
 import { achievement_icon_url } from '../shared/geo_data';
 import { accent_hex, format_duration_ms, format_number, format_percent, level_progress, live_streak, plural } from '../shared/social_format';
-import { ModeBadge } from '../components/app/race_badges';
+import { ModeBadge, ThemeBadge } from '../components/app/race_badges';
+import { ArenaHistoryList, RecentForm } from '../components/app/arena_parts';
+import { RankMedal, RankMedalTile } from '../components/app/rank_medal';
+import { use_arena_history, use_arena_player } from '../hooks/use_arena';
+import { placement_matches, rank_caption } from '../shared/arena_ranks';
 
 function Banner({ profile }: { profile: public_profile }) {
   const accent = accent_hex(profile.accent_color);
@@ -47,14 +51,8 @@ function Banner({ profile }: { profile: public_profile }) {
       {profile.banner_url ? (
         <img src={profile.banner_url} alt="" className="size-full object-cover" />
       ) : (
-        <div
-          className="size-full"
-          style={{
-            background: `radial-gradient(120% 140% at 85% 10%, ${accent}66 0%, transparent 55%), radial-gradient(90% 120% at 10% 100%, ${accent}33 0%, transparent 60%), linear-gradient(135deg, var(--card), var(--muted))`,
-          }}
-        />
+        <div className="size-full" style={{ backgroundColor: `color-mix(in oklch, ${accent} 22%, var(--muted))` }} />
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent" />
     </div>
   );
 }
@@ -96,6 +94,46 @@ function LevelCard({ profile }: { profile: public_profile }) {
   );
 }
 
+function RankedCard({ nickname }: { nickname: string }) {
+  const arena = use_arena_player(nickname);
+  const data = arena.data;
+  if (!data) return null;
+  const placing = data.rank.placement_left > 0;
+  return (
+    <Stat data-testid="ranked_stat">
+      <StatLabel>Ranked</StatLabel>
+      <div className="mt-1 flex items-center gap-3">
+        <RankMedal rank_id={data.rank.rank_id} size={32} />
+        <div className="flex min-w-0 flex-col">
+          <span className="font-heading text-xl font-semibold tracking-tight text-foreground">{placing ? 'Unranked' : rank_caption(data.rank)}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{placing ? `${rank_caption(data.rank)} of ${placement_matches}` : `Rating ${data.rank.display_rating}`}</span>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="text-xs tabular-nums text-muted-foreground">{data.wins}W · {data.losses}L · {data.draws}D</span>
+        <RecentForm recent={data.recent.slice(0, 5)} />
+      </div>
+    </Stat>
+  );
+}
+
+function RankedTab({ nickname }: { nickname: string }) {
+  const history = use_arena_history(nickname, 20);
+  if (history.isLoading) return <Skeleton className="h-48 w-full" />;
+  if (!history.data?.items.length) return <p className="py-6 text-sm text-muted-foreground">No ranked matches yet</p>;
+  return (
+    <div className="rounded-lg bg-card px-4 ring-1 ring-border">
+      <ArenaHistoryList rows={history.data.items} />
+    </div>
+  );
+}
+
+function ArenaMedal({ nickname }: { nickname: string }) {
+  const arena = use_arena_player(nickname);
+  if (!arena.data || (arena.data.games === 0 && arena.data.rank.placement_left > 0)) return null;
+  return <RankMedalTile rank={arena.data.rank} />;
+}
+
 function StreakCard({ profile }: { profile: public_profile }) {
   return (
     <Stat>
@@ -128,7 +166,7 @@ function Section({ title, children, default_open = true }: { title: string; chil
 function InformationSection({ profile }: { profile: public_profile }) {
   return (
     <Section title="Information">
-      {profile.bio ? <p className="mb-3 whitespace-pre-line text-sm text-body">{profile.bio}</p> : <p className="mb-3 text-sm text-muted-foreground">No bio yet.</p>}
+      {profile.bio ? <p className="mb-3 whitespace-pre-line text-sm text-body">{profile.bio}</p> : <p className="mb-3 text-sm text-muted-foreground">No bio yet</p>}
       <DescriptionList divided>
         <DescriptionListItem>
           <DescriptionTerm><MapPin /> From</DescriptionTerm>
@@ -165,7 +203,7 @@ function ActivitySection({ nickname }: { nickname: string }) {
   const items = activity.data?.items ?? [];
   return (
     <Section title="Activity">
-      {activity.isLoading ? <Skeleton className="h-32 w-full" /> : items.length ? <ActivityList items={items} limit={6} /> : <p className="text-sm text-muted-foreground">No activity yet.</p>}
+      {activity.isLoading ? <Skeleton className="h-32 w-full" /> : items.length ? <ActivityList items={items} limit={6} /> : <p className="text-sm text-muted-foreground">No activity yet</p>}
     </Section>
   );
 }
@@ -283,14 +321,15 @@ function RacesTab({ nickname }: { nickname: string }) {
   const attempts = use_profile_attempts(nickname);
   const items = attempts.data?.items ?? [];
   if (attempts.isLoading) return <Skeleton className="h-48 w-full" />;
-  if (!items.length) return <p className="py-6 text-sm text-muted-foreground">No finished races yet.</p>;
+  if (!items.length) return <p className="py-6 text-sm text-muted-foreground">No finished races yet</p>;
   return (
     <ul className="flex flex-col divide-y divide-border rounded-lg bg-card ring-1 ring-border">
       {items.map((item) => (
         <li key={item.attempt_id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="flex w-36 shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:w-72">
             <ModeBadge mode={item.mode} size="sm" />
-            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{item.utc_date ?? item.finished_at.slice(0, 10)}</span>
+            {item.theme && (item.mode === 'daily' || item.theme !== 'general') ? <ThemeBadge theme={item.theme} label={item.theme_label} size="sm" /> : null}
+            <span className="ms-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:ms-0">{item.utc_date ?? item.finished_at.slice(0, 10)}</span>
           </div>
           <div className="min-w-0 flex-1 text-sm">
             <span className="text-foreground">{item.start_title}</span>
@@ -311,7 +350,7 @@ function RacesTab({ nickname }: { nickname: string }) {
 }
 
 function PeopleGrid({ items }: { items: player_card[] }) {
-  if (!items.length) return <p className="py-6 text-sm text-muted-foreground">Nobody here yet.</p>;
+  if (!items.length) return <p className="py-6 text-sm text-muted-foreground">Nobody here yet</p>;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((item) => (
@@ -375,7 +414,10 @@ function ProfileHeader({ profile, is_me, logged_in }: { profile: public_profile;
       <div className="flex flex-col gap-3 px-2 sm:px-6">
         <div>
           <div className="eyebrow mb-2">Medals</div>
-          <MedalRow medals={profile.medals} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ArenaMedal nickname={profile.nickname} />
+            <MedalRow medals={profile.medals} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge variant="teal" appearance="modern" size="lg"><Star /> Level {profile.level}</Badge>
@@ -406,7 +448,7 @@ export function ProfilePage() {
     return (
       <LayoutContainer width="narrow">
         <EmptyState>
-          <EmptyStateTitle>No runner called @{nickname}</EmptyStateTitle>
+          <EmptyStateTitle><h1>No runner called @{nickname}</h1></EmptyStateTitle>
           <EmptyStateDescription>{error_message(profile.error)}</EmptyStateDescription>
           <EmptyStateActions><Button asChild><Link to="/players">Browse players</Link></Button></EmptyStateActions>
         </EmptyState>
@@ -425,6 +467,7 @@ export function ProfilePage() {
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="achievements">Achievements</TabsTrigger>
               <TabsTrigger value="races">Races</TabsTrigger>
+              <TabsTrigger value="ranked">Ranked</TabsTrigger>
               <TabsTrigger value="followers">Followers</TabsTrigger>
               <TabsTrigger value="following">Following</TabsTrigger>
             </TabsList>
@@ -452,6 +495,7 @@ export function ProfilePage() {
             </TabsContent>
             <TabsContent value="achievements" className="pt-4"><AchievementsTab nickname={data.nickname} /></TabsContent>
             <TabsContent value="races" className="pt-4"><RacesTab nickname={data.nickname} /></TabsContent>
+            <TabsContent value="ranked" className="pt-4"><RankedTab nickname={data.nickname} /></TabsContent>
             <TabsContent value="followers" className="pt-4"><FollowTab nickname={data.nickname} which="followers" /></TabsContent>
             <TabsContent value="following" className="pt-4"><FollowTab nickname={data.nickname} which="following" /></TabsContent>
           </Tabs>
@@ -460,6 +504,7 @@ export function ProfilePage() {
           <StatGroup columns={2} className="lg:grid-cols-1">
             <LevelCard profile={data} />
             <StreakCard profile={data} />
+            <RankedCard nickname={data.nickname} />
           </StatGroup>
           <InformationSection profile={data} />
           <ActivitySection nickname={data.nickname} />

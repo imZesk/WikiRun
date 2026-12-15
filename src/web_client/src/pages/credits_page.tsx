@@ -59,7 +59,7 @@ export function CreditsPage() {
         </CardHeader>
         <CardContent>
           {regions.isLoading ? <Skeleton className="h-64 w-full" /> : null}
-          {regions.isError ? <p className="text-sm text-muted-foreground">The credit list could not be loaded.</p> : null}
+          {regions.isError ? <p className="text-sm text-muted-foreground">The credit list could not be loaded</p> : null}
           <ul className="flex flex-col divide-y divide-border">
             {(regions.data ?? []).map((region) => (
               <li key={region.code} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">

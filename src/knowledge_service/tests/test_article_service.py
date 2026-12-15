@@ -116,3 +116,25 @@ def test_prune_keeps_recent_pins(articles, race_world):
     assert articles.cached_article_count() == 2
     removed = articles.prune(retention_days=14)
     assert removed == 1 and articles.cached_article_count() == 1
+
+
+def test_pinned_revision_refetch_failure_serves_the_older_render(articles, race_world, monkeypatch):
+    from app.db import session_scope
+    from app.models import article_revision_model
+
+    assert articles.get_article("Sweden", day_one).revision_id == 105
+    with session_scope() as session:  # the stored render predates the current renderer
+        session.get(article_revision_model, ("en", 105)).render_version = 0
+    race_world.add_simple("Sweden", 205, ["Stockholm", "Japan"], "country in northern Europe")
+
+    def unavailable(*_args, **_kwargs):
+        raise wikipedia_unavailable_error("throttled")
+
+    monkeypatch.setattr(articles.client, "revision_html", unavailable)
+    article = articles.get_article("Sweden", day_one)
+    assert article.revision_id == 105 and "Japan" not in article.links
+
+
+def test_cached_canonical_titles(articles, race_world):
+    articles.get_article("UK", day_one)
+    assert articles.cached_canonical_titles(["UK", "Nowhere"]) == {"UK": "United Kingdom"}

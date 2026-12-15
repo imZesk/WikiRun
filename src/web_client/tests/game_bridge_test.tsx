@@ -35,6 +35,17 @@ describe('game bridge: message validation', () => {
   });
 });
 
+describe('game bridge: give up through the site dialog', () => {
+  it('accepts a give-up request with an attempt id, and a strict boolean answer', () => {
+    expect(parse_game_message(message({ kind: 'give_up_request', attempt_id: 'a1' }))).toEqual({ kind: 'give_up_request', attempt_id: 'a1' });
+    expect(parse_game_message(message({ kind: 'give_up_request' }))).toBeNull();
+    const shell = (command: unknown) => parse_shell_message({ channel: game_channel, command });
+    expect(shell({ kind: 'give_up_answer', confirmed: true })).toEqual({ kind: 'give_up_answer', confirmed: true });
+    expect(shell({ kind: 'give_up_answer', confirmed: 'yes' })).toEqual({ kind: 'give_up_answer', confirmed: false });
+    expect(shell({ kind: 'give_up_answer' })).toEqual({ kind: 'give_up_answer', confirmed: false });
+  });
+});
+
 describe('game bridge: listener', () => {
   it('ignores messages from another window or origin', () => {
     const on_event = vi.fn();

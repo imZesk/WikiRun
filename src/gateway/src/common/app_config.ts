@@ -36,6 +36,19 @@ function strip_trailing_slash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
+/** Known sample values that must never sign real tokens. */
+const weak_jwt_secrets = new Set(['change_me_to_a_long_random_secret', 'secret', 'changeme', 'change_me']);
+
+/** JWT_SECRET is required: random, at least 32 characters (openssl rand -hex 32). Unit tests get their own throwaway value. */
+export function read_jwt_secret(env: NodeJS.ProcessEnv = process.env): string {
+  const value = (env.JWT_SECRET ?? '').trim();
+  if (env.NODE_ENV === 'test') return value || 'test_only_jwt_secret_never_used_outside_unit_tests';
+  if (value.length < 32 || weak_jwt_secrets.has(value)) {
+    throw new Error('JWT_SECRET must be a random value of at least 32 characters (generate one with: openssl rand -hex 32)');
+  }
+  return value;
+}
+
 export function load_app_config(): app_config {
   const rate_limit_per_minute = read_int('RATE_LIMIT_PER_MINUTE', 120);
   const cors_raw = (process.env.CORS_ORIGINS ?? '').trim();
@@ -47,7 +60,7 @@ export function load_app_config(): app_config {
     internal_api_token: process.env.INTERNAL_API_TOKEN || '',
     upload_max_bytes: read_int('UPLOAD_MAX_BYTES', 3 * 1024 * 1024),
     max_media_bytes: read_int('MAX_MEDIA_BYTES', 8 * 1024 * 1024),
-    jwt_secret: process.env.JWT_SECRET || 'change_me_to_a_long_random_secret',
+    jwt_secret: read_jwt_secret(),
     rate_limit_per_minute,
     // auth routes (register/login) are the brute-force target: much stricter budget
     auth_rate_limit_per_minute: read_int(

@@ -1,10 +1,11 @@
 import { Section, SectionContainer } from '@/components/ui/section';
+import { MedalScatter, landing_scatter } from './medal_scatter';
 import { SectionHeader, SectionHeaderDescription, SectionHeaderHeading, SectionHeaderText } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip } from '@/components/ui/tooltip';
 import { use_achievement_catalog, use_countries } from '../../hooks/use_social';
 import { achievement_icon_url, region_flag_url, spain_regions } from '../../shared/geo_data';
-import { use_featured_runner } from './landing_data';
+import { use_featured_route, use_featured_runner } from './landing_data';
 import { ProfilePreview } from './profile_preview';
 import { SectionLabel } from './section_label';
 
@@ -15,13 +16,13 @@ function MedalWall() {
   if (!items.length) return null;
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="Achievement medals" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <ul aria-label="Achievement medals" className="flex flex-wrap gap-x-2 gap-y-3">
         {items.map((item) => (
           <li key={item.achievement_id}>
             <Tooltip content={`${item.name}: ${item.description}`}>
               <span
                 tabIndex={0}
-                className="grid aspect-square place-items-center rounded-md bg-card sm:rounded-lg ring-1 ring-border outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid size-14 place-items-center rounded-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <img
                   src={achievement_icon_url(item)}
@@ -29,7 +30,7 @@ function MedalWall() {
                   width={48}
                   height={48}
                   draggable={false}
-                  className="size-8 select-none [image-rendering:pixelated] sm:size-12"
+                  className="size-12 select-none [image-rendering:pixelated]"
                 />
               </span>
             </Tooltip>
@@ -77,9 +78,11 @@ function FlagWall() {
 }
 
 export function MedalsShowcase() {
-  const { profile } = use_featured_runner();
+  const { nickname, profile } = use_featured_runner();
+  const { attempt } = use_featured_route(nickname);
   return (
-    <Section id="medals" className="scroll-mt-4 border-t border-border">
+    <Section id="medals" className="relative scroll-mt-4">
+      <MedalScatter medals={landing_scatter.medals} />
       <SectionContainer width="default">
         <SectionHeader align="left">
           <SectionHeaderText>
@@ -95,7 +98,7 @@ export function MedalsShowcase() {
             <MedalWall />
             <FlagWall />
           </div>
-          <ProfilePreview profile={profile.data} loading={profile.isLoading} />
+          <ProfilePreview profile={profile.data} loading={profile.isLoading} route={attempt?.route_titles ?? null} />
         </div>
       </SectionContainer>
     </Section>

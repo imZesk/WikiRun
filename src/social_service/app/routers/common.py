@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.catalogs import get_catalogs
 from app.clock import utc_today
 from app.domain.progression import find_profile
 from app.models import activity, profile, race_result, user_stats
@@ -44,7 +45,8 @@ def activity_page(session: Session, user_ids: list[str] | None, limit: int, befo
 
 def result_view(row: race_result, *, hide_route: bool) -> dict:
     return {
-        "attempt_id": row.attempt_id, "mode": row.mode, "status": row.status, "score": row.score, "hops": row.hops,
+        "attempt_id": row.attempt_id, "mode": row.mode, "theme": get_catalogs().theme_or_default(row.theme),
+        "theme_label": get_catalogs().theme_label(row.theme), "status": row.status, "score": row.score, "hops": row.hops,
         "elapsed_ms": row.elapsed_ms, "hints_used": row.hints_used, "utc_date": row.utc_date.isoformat(),
         "start_title": row.start_title, "target_title": row.target_title,
         "route_titles": None if hide_route else list(row.route_titles or []), "route_hidden": hide_route,

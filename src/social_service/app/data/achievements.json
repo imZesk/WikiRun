@@ -21,6 +21,14 @@
   {"id": "top_3_daily", "name": "Podium", "description": "Rank in the top 3 of a daily race when you finish it.", "tier": "gold", "icon": "achievement_top_3_daily_gold", "xp": 400, "metric": "event:top_3_daily", "target": 1},
   {"id": "social_butterfly", "name": "Social butterfly", "description": "Follow 5 players.", "tier": "bronze", "icon": "achievement_social_butterfly_bronze", "xp": 50, "metric": "social:following_count", "target": 5},
   {"id": "popular", "name": "Popular", "description": "Have 5 followers.", "tier": "silver", "icon": "achievement_popular_silver", "xp": 150, "metric": "social:followers_count", "target": 5},
-  {"id": "customiser", "name": "Customiser", "description": "Set an avatar, a banner and a bio.", "tier": "bronze", "icon": "achievement_customiser_bronze", "xp": 50, "metric": "profile:customised", "target": 1}
+  {"id": "customiser", "name": "Customiser", "description": "Set an avatar, a banner and a bio.", "tier": "bronze", "icon": "achievement_customiser_bronze", "xp": 50, "metric": "profile:customised", "target": 1},
+  {"id": "theme_explorer", "name": "Theme explorer", "description": "Finish a daily in every theme.", "tier": "silver", "icon": "achievement_theme_explorer_silver", "xp": 150, "metric": "count:themes_completed", "target": 5},
+  {"id": "full_house", "name": "Full house", "description": "Finish all five dailies on the same UTC day.", "tier": "gold", "icon": "achievement_full_house_gold", "xp": 400, "metric": "count:themes_same_day", "target": 5},
+  {"id": "player_one", "name": "Player one", "description": "Win the video games daily.", "tier": "bronze", "icon": "achievement_player_one_bronze", "xp": 50, "metric": "event:won_video_games_daily", "target": 1},
+  {"id": "pop_quiz", "name": "Pop quiz", "description": "Win the pop culture daily.", "tier": "bronze", "icon": "achievement_pop_quiz_bronze", "xp": 50, "metric": "event:won_pop_culture_daily", "target": 1},
+  {"id": "arena_opening_move", "name": "Opening move", "description": "Win a ranked match.", "tier": "bronze", "icon": "achievement_arena_opening_move", "xp": 50, "metric": "event:arena_won", "target": 1},
+  {"id": "arena_beat_the_machine", "name": "Beat the machine", "description": "Beat WikiBot in a ranked match.", "tier": "bronze", "icon": "achievement_arena_beat_the_machine", "xp": 50, "metric": "event:arena_beat_bot", "target": 1},
+  {"id": "arena_good_article", "name": "Good article", "description": "Reach the Good article rank in ranked matches.", "tier": "silver", "icon": "achievement_arena_good_article", "xp": 150, "metric": "event:arena_rank_good", "target": 1},
+  {"id": "arena_featured", "name": "Featured", "description": "Reach the Featured rank, the top of the ranked ladder.", "tier": "gold", "icon": "achievement_arena_featured", "xp": 400, "metric": "event:arena_rank_featured", "target": 1}
  ]
 }

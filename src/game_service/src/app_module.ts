@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { arena_module } from './arena/arena_module.js';
 import { attempts_module } from './attempts/attempts_module.js';
 import { attempts_store_module } from './attempts/attempts_store_module.js';
 import { auth_module } from './auth/auth_module.js';
@@ -33,6 +34,7 @@ import { users_module } from './users/users_module.js';
     leaderboard_module,
     replays_module,
     users_module,
+    arena_module,
   ],
   controllers: [health_controller],
 })

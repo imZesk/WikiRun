@@ -63,6 +63,15 @@ def _prepare(attempts: int = 15, delay_s: float = 2.0) -> None:
                 raise
             logger.warning("database_not_ready", extra={"attempt": attempt, "error": error.__class__.__name__})
             time.sleep(delay_s)
+    from app.clock import utc_now
+    from app.domain.progression import recount_practice_played, settle_all_expired_missions
+
+    with session_scope() as session:
+        corrected = recount_practice_played(session)
+        now = utc_now()
+        credited = settle_all_expired_missions(session, now.date(), now)
+    if corrected or credited:
+        logger.info("data_migrations_applied", extra={"practice_played_corrected": corrected, "mission_xp_credited": credited})
     verified = sorted(settings.verified_set())
     if verified:
         with session_scope() as session:

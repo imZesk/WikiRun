@@ -30,11 +30,26 @@ export interface generated_challenge {
   shortest_hops: number;
   shortest_path: string[];
   source: 'wikidata' | 'seed';
+  theme?: string;
 }
 
 export interface hint_result {
   hint_text: string;
   source: 'llm' | 'heuristic';
+}
+
+export interface arena_pair {
+  start_title: string;
+  target_title: string;
+  shortest_hops: number;
+  shortest_path: string[];
+  theme: string;
+}
+
+export interface arena_bot_move {
+  choice: string;
+  reason: string;
+  source: 'llm' | 'fallback' | 'direct';
 }
 
 export interface knowledge_health {

@@ -1,16 +1,19 @@
 """Deterministic challenge generation.
 
-For (seed, active candidate pool, hop bounds) the generator walks a seeded pseudo-random sequence of start/target
-pairs taken from two different Wikidata categories. For each pair it:
+For (seed, theme, active candidate pool, hop bounds) the generator walks a seeded pseudo-random sequence of
+start/target pairs taken from two different Wikidata categories of the theme's pool (app/challenge/themes.py:
+`general` = the whole pool, any other theme = only its categories, for the start AND the target). For each pair it:
 1. resolves the start title (redirects),
 2. runs a bounded bidirectional BFS on Wikipedia's link graph: forward edges are the race links of the rendered,
    pinned articles, backward edges come from list=backlinks (incl. links through redirects),
 3. re-checks every step of the best paths against the RENDERED html link sets of the pinned revisions
    (what the player will actually be able to click), discarding pairs that fail.
 Generation is bounded by a request budget and a timeout (Wikimedia rate-limits anonymous clients hard).
-The first verified pair wins and is cached (generated_challenge) and added to verified_pair.
-If Wikipedia is unreachable or the budget runs out, a pair is picked (same seed -> same pick) from verified_pair,
-which is preloaded from the committed app/seed/verified_pairs.json.
+The first verified pair wins and is cached (generated_challenge, first write wins) and added to verified_pair; under a
+daily seed the pair is marked with its daily_date so practice/arena never offer today's (or tomorrow's) daily route.
+If Wikipedia is unreachable or the budget runs out, a pair is picked (same seed -> same pick) from the theme's rows
+of verified_pair, which is preloaded from the committed app/seed/verified_pairs.json. A fallback pick under a daily
+seed is not cached, so a later call can still generate the daily live.
 """
 
 from __future__ import annotations
@@ -23,12 +26,13 @@ import time
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 
 from app.challenge.path_search import bidirectional_search
-from app.db import session_scope, upsert
+from app.challenge.themes import default_theme, in_theme, is_theme
+from app.db import insert_ignore, session_scope, upsert
 from app.importer.candidate_store import active_candidates
-from app.models import generated_challenge_model, utc_now, verified_pair_model
+from app.models import generated_challenge_model, not_a_live_daily, utc_now, verified_pair_model
 from app.wiki.article_service import article_not_found_error, article_service, today_utc
 from app.wiki.wikipedia_client import budget_exhausted_error, request_budget, wikipedia_unavailable_error
 
@@ -46,6 +50,7 @@ class generated_challenge:
     shortest_hops: int
     shortest_path: list[str]
     source: str  # "wikidata" | "seed"
+    theme: str = default_theme
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +85,13 @@ class live_link_graph:
 
 
 def is_daily_seed(seed: str) -> bool:
-    return re.fullmatch(r"\d{4}-\d{2}-\d{2}", seed) is not None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", seed) is None:
+        return False
+    try:
+        date.fromisoformat(seed)
+    except ValueError:
+        return False
+    return True
 
 
 def stable_int(*parts: str) -> int:
@@ -107,55 +118,92 @@ class challenge_generator:
 
     # ------------------------------------------------------------------ public
 
-    def generate(self, seed: str, min_hops: int = 2, max_hops: int = 4, utc_date: date | None = None) -> generated_challenge:
+    def generate(
+        self,
+        seed: str,
+        min_hops: int = 2,
+        max_hops: int = 4,
+        utc_date: date | None = None,
+        theme: str = default_theme,
+        allow_live: bool = True,
+    ) -> generated_challenge:
+        """allow_live=False skips the live BFS and picks straight from the theme's verified pairs (callers use it as
+        a fast fallback when a live generation timed out on their side)."""
+        if not is_theme(theme):
+            raise ValueError(f"unknown theme: {theme}")
         utc_date = utc_date or today_utc()
-        pool_hash, pool = self.load_pool()
-        cache_key = self.cache_key(seed, min_hops, max_hops)
-        cached = self._cached(cache_key)
+        cache_key = self.cache_key(seed, min_hops, max_hops, theme)
+        daily = is_daily_seed(seed)
+        cached = self._cached(cache_key, theme, live_only=daily)
         if cached is not None:
             return cached
+        pool_hash, pool = self.load_pool(theme)
 
         result: generated_challenge | None = None
-        live_allowed = self.live_for_practice or is_daily_seed(seed)
+        live_allowed = allow_live and (self.live_for_practice or daily)
         if live_allowed and len(pool) >= 2:
             rng = random.Random(stable_int(seed, pool_hash))
             budget = request_budget(self.request_budget_size, time.monotonic() + self.timeout_s)
             try:
-                result = self._generate_live(pool, rng, min_hops, max_hops, budget, utc_date)
+                result = self._generate_live(pool, rng, min_hops, max_hops, budget, utc_date, theme)
             except (budget_exhausted_error, wikipedia_unavailable_error) as error:
                 logger.warning("live_generation_stopped", extra={"seed": seed, "reason": str(error)})
             if result is not None:
                 logger.info(
                     "challenge_generated",
-                    extra={"seed": seed, "start": result.start_title, "target": result.target_title,
+                    extra={"seed": seed, "theme": theme, "start": result.start_title, "target": result.target_title,
                            "hops": result.shortest_hops, "requests": budget.used},
                 )
         if result is None:
-            result = self.fallback(seed, min_hops, max_hops)
-        self._store(cache_key, seed, result)
-        return result
+            result = self.fallback(seed, min_hops, max_hops, theme)
+            if daily:
+                # a daily fallback is never cached: a later call (game_service creating the daily, a retry after an
+                # outage) may still go live. The pair is marked so practice/arena stop offering it meanwhile.
+                self._mark_daily(result, date.fromisoformat(seed))
+                return result
+        return self._store(cache_key, seed, result)
 
-    def cache_key(self, seed: str, min_hops: int, max_hops: int) -> str:
-        return hashlib.sha256(f"{seed}|{min_hops}|{max_hops}|{self.articles.lang}".encode("utf-8")).hexdigest()
+    def cache_key(self, seed: str, min_hops: int, max_hops: int, theme: str = default_theme) -> str:
+        # the general key is unchanged from v2, so dailies generated before themes existed stay cached
+        suffix = "" if theme == default_theme else f"|{theme}"
+        return hashlib.sha256(f"{seed}|{min_hops}|{max_hops}|{self.articles.lang}{suffix}".encode("utf-8")).hexdigest()
 
-    def fallback(self, seed: str, min_hops: int, max_hops: int) -> generated_challenge:
-        with session_scope() as session:
-            pairs = session.scalars(
-                select(verified_pair_model)
-                .where(verified_pair_model.hops >= min_hops, verified_pair_model.hops <= max_hops)
-                .order_by(verified_pair_model.start_title, verified_pair_model.target_title)
-            ).all()
-        if not pairs:
-            raise no_challenge_error("no verified pair is available and Wikipedia could not be used")
-        pair = pairs[stable_int(seed, "fallback") % len(pairs)]
-        return generated_challenge(pair.start_title, pair.target_title, pair.hops, list(pair.path), "seed")
+    def fallback(self, seed: str, min_hops: int, max_hops: int, theme: str = default_theme) -> generated_challenge:
+        """Same seed -> same pick among the theme's verified pairs, skipping pairs that are today's or a coming daily.
+        A theme without any usable pair (never the case with the committed seed) falls back to the general pairs, and
+        only as a last resort to pairs that are live dailies, rather than failing."""
+        today = today_utc()
+        for skip_live_dailies in (True, False):
+            for pick_theme in dict.fromkeys((theme, default_theme)):
+                with session_scope() as session:
+                    query = select(verified_pair_model).where(
+                        verified_pair_model.theme == pick_theme,
+                        verified_pair_model.hops >= min_hops,
+                        verified_pair_model.hops <= max_hops,
+                    )
+                    if skip_live_dailies:
+                        query = query.where(not_a_live_daily(today))
+                    pairs = session.scalars(
+                        query.order_by(verified_pair_model.start_title, verified_pair_model.target_title)
+                    ).all()
+                if pairs:
+                    if pick_theme != theme:
+                        logger.warning("theme_without_verified_pairs", extra={"theme": theme})
+                    if not skip_live_dailies:
+                        logger.warning("only_live_daily_pairs_available", extra={"theme": theme})
+                    pair = pairs[stable_int(seed, "fallback") % len(pairs)]
+                    return generated_challenge(pair.start_title, pair.target_title, pair.hops, list(pair.path), "seed", theme)
+        raise no_challenge_error("no verified pair is available and Wikipedia could not be used")
 
     # ------------------------------------------------------------------ live generation
 
-    def load_pool(self) -> tuple[str, list[pool_item]]:
-        """(content hash of the pool, items): the pick sequence depends on the pool's content, not on its id."""
+    def load_pool(self, theme: str = default_theme) -> tuple[str, list[pool_item]]:
+        """(content hash of the theme's pool, items): the pick sequence depends on the pool's content, not on its id."""
         _snapshot_id, rows = active_candidates()
-        items = sorted((pool_item(row["enwiki_title"], row["category"]) for row in rows), key=lambda i: (i.category, i.title))
+        items = sorted(
+            (pool_item(row["enwiki_title"], row["category"]) for row in rows if in_theme(theme, row["category"])),
+            key=lambda i: (i.category, i.title),
+        )
         digest = hashlib.sha256("|".join(f"{i.category}:{i.title}" for i in items).encode("utf-8")).hexdigest()
         return digest, items
 
@@ -167,6 +215,7 @@ class challenge_generator:
         max_hops: int,
         budget: request_budget,
         utc_date: date,
+        theme: str = default_theme,
     ) -> generated_challenge | None:
         by_category: dict[str, list[str]] = {}
         for item in pool:
@@ -184,7 +233,7 @@ class challenge_generator:
                 continue
             path = self.verify_pair(start, target, min_hops, max_hops, budget, utc_date, preferred)
             if path is not None:
-                return generated_challenge(path[0], path[-1], len(path) - 1, path, "wikidata")
+                return generated_challenge(path[0], path[-1], len(path) - 1, path, "wikidata", theme)
         return None
 
     def verify_pair(
@@ -269,33 +318,62 @@ class challenge_generator:
 
     # ------------------------------------------------------------------ persistence
 
-    def _cached(self, cache_key: str) -> generated_challenge | None:
+    def _cached(self, cache_key: str, theme: str = default_theme, live_only: bool = False) -> generated_challenge | None:
+        """live_only (daily seeds): a fallback row cached by an older version is ignored so the daily can still go live."""
         with session_scope() as session:
             row = session.get(generated_challenge_model, cache_key)
-            if row is None:
+            if row is None or (live_only and row.source != "wikidata"):
                 return None
-            return generated_challenge(row.start_title, row.target_title, row.shortest_hops, list(row.shortest_path), row.source)
-
-    def _store(self, cache_key: str, seed: str, result: generated_challenge) -> None:
-        now = utc_now()
-        with session_scope() as session:
-            upsert(
-                session,
-                generated_challenge_model,
-                [{
-                    "cache_key": cache_key, "seed": seed[:200], "start_title": result.start_title,
-                    "target_title": result.target_title, "shortest_path": result.shortest_path,
-                    "shortest_hops": result.shortest_hops, "source": result.source, "created_at": now,
-                }],
-                ["cache_key"],
+            return generated_challenge(
+                row.start_title, row.target_title, row.shortest_hops, list(row.shortest_path), row.source, theme
             )
-            if result.source == "wikidata":
-                upsert(
-                    session,
-                    verified_pair_model,
-                    [{
-                        "start_title": result.start_title, "target_title": result.target_title,
-                        "path": result.shortest_path, "hops": result.shortest_hops, "verified_at": now,
-                    }],
-                    ["start_title", "target_title"],
+
+    def _store(self, cache_key: str, seed: str, result: generated_challenge) -> generated_challenge:
+        """First write wins: a concurrent (or late) generation for the same key never replaces the stored pair that
+        callers may already have used; the stored pair is returned. Only a legacy fallback row under a daily seed
+        (see _cached) may be replaced by a live result."""
+        now = utc_now()
+        daily_date = date.fromisoformat(seed) if is_daily_seed(seed) else None
+        row = {
+            "cache_key": cache_key, "seed": seed[:200], "start_title": result.start_title,
+            "target_title": result.target_title, "shortest_path": result.shortest_path,
+            "shortest_hops": result.shortest_hops, "source": result.source, "created_at": now,
+        }
+        with session_scope() as session:
+            existing = session.get(generated_challenge_model, cache_key, with_for_update=True)
+            if existing is None:
+                insert_ignore(session, generated_challenge_model, [row])
+            elif daily_date is not None and existing.source != "wikidata" and result.source == "wikidata":
+                for name, value in row.items():
+                    setattr(existing, name, value)
+        with session_scope() as session:
+            stored_row = session.get(generated_challenge_model, cache_key)
+            stored = generated_challenge(
+                stored_row.start_title, stored_row.target_title, stored_row.shortest_hops,
+                list(stored_row.shortest_path), stored_row.source, result.theme,
+            )
+        if result.source == "wikidata":
+            pair = {
+                "theme": result.theme, "start_title": result.start_title, "target_title": result.target_title,
+                "path": result.shortest_path, "hops": result.shortest_hops, "verified_at": now,
+            }
+            with session_scope() as session:
+                # practice rows leave daily_date out of the upsert, so they never clear a daily marker
+                upsert(session, verified_pair_model, [pair], ["theme", "start_title", "target_title"])
+        if daily_date is not None:
+            self._mark_daily(stored, daily_date)
+        return stored
+
+    def _mark_daily(self, result: generated_challenge, daily_date: date) -> None:
+        """daily_date only moves forward (whatever theme row the pair sits in)."""
+        with session_scope() as session:
+            session.execute(
+                update(verified_pair_model)
+                .where(
+                    verified_pair_model.start_title == result.start_title,
+                    verified_pair_model.target_title == result.target_title,
+                    or_(verified_pair_model.daily_date.is_(None), verified_pair_model.daily_date < daily_date),
                 )
+                .values(daily_date=daily_date)
+            )
+

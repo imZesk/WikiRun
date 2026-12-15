@@ -82,7 +82,7 @@ def test_stats_aggregation(client, game: players):
     game.finish("ada", mode="daily", status="won", score=900, hops=3, elapsed_ms=40_000)
     stats = stats_of(client, "ada")
     assert stats["races_total"] == 3
-    assert stats["practice_played"] == 2 and stats["practice_won"] == 1
+    assert stats["practice_played"] == 1 and stats["practice_won"] == 1  # an abandoned practice race is not "played"
     assert stats["daily_played"] == 1 and stats["daily_won"] == 1
     assert stats["wins_total"] == 2 and stats["win_rate"] == round(2 / 3, 4)
     assert stats["best_score"] == 900 and stats["fastest_win_ms"] == 40_000 and stats["fewest_hops_win"] == 3
@@ -126,3 +126,32 @@ def test_late_registration_event_keeps_real_signup_time(client, game):
     body = client.get("/internal/profiles/late").json()
     assert body["country"]["code"] == "JP"
     assert body["created_at"].startswith(registered_at.isoformat()[:19])
+
+
+def test_abandoned_practice_does_not_count_towards_practice_achievements(client, game: players):
+    game.register("ada")
+    for _ in range(25):
+        game.finish("ada", mode="practice", status="abandoned", score=0, hops=0)
+    stats = stats_of(client, "ada")
+    assert stats["practice_played"] == 0 and stats["races_total"] == 25
+    unlocked = {a["achievement_id"] for a in client.get("/internal/profiles/ada/achievements").json()["items"] if a.get("unlocked")}
+    assert "practice_25" not in unlocked
+
+
+def test_practice_played_recount_migration_runs_once(client, game: players):
+    from app.db import session_scope
+    from app.domain.progression import recount_practice_played
+    from app.models import processed_event, user_stats
+
+    user_id = game.register("ada")
+    game.finish("ada", mode="practice", status="lost", score=0)
+    game.finish("ada", mode="practice", status="abandoned", score=0)
+    with session_scope() as session:  # the marker was written at start-up; simulate data from before the fix
+        session.delete(session.get(processed_event, "migration_practice_played_v1"))
+        session.get(user_stats, user_id).practice_played = 2
+    with session_scope() as session:
+        assert recount_practice_played(session) == 1
+    assert stats_of(client, "ada")["practice_played"] == 1
+    with session_scope() as session:
+        session.get(user_stats, user_id).practice_played = 5
+        assert recount_practice_played(session) is None  # already ran

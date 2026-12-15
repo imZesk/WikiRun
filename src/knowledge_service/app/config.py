@@ -5,7 +5,7 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 default_db_url = "postgresql://wikirun:wikirun_dev_password@localhost:5432/knowledge_db"
-default_user_agent = "WikiRunStudentProject/1.0 (educational project)"
+default_user_agent = "WikiRunStudentProject/1.0 (https://github.com/imzesk; educational project) httpx"
 
 
 class settings_model(BaseSettings):
@@ -19,6 +19,10 @@ class settings_model(BaseSettings):
     llm_base_url: str = "https://api.deepseek.com"
     llm_model: str = "deepseek-flash"
     llm_timeout_s: float = 8.0
+    # arena WikiBot: one link choice per call (deepseek-flash reasons first, so the call needs a generous budget).
+    # Measured 3-10 s per choice on big articles; game_service counts this time inside the bot's think time.
+    arena_bot_llm_timeout_s: float = 12.0
+    arena_bot_max_tokens: int = 2048
 
     # Wikipedia
     wiki_lang: str = "en"
@@ -41,6 +45,8 @@ class settings_model(BaseSettings):
     pregenerate_daily_enabled: bool = True
     pregenerate_hour: int = 22
     pregenerate_minute: int = 30
+    # tomorrow's five themed dailies are generated one after the other, this many seconds apart
+    pregenerate_theme_gap_s: float = 180.0
 
     # Wikidata candidate-pool importer / scheduler
     import_schedule_enabled: bool = True

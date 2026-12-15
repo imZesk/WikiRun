@@ -23,12 +23,35 @@ export interface app_config {
   outbox_max_backoff_ms: number;
   /** After this many permanent rejections (4xx) an event is parked (dead letter) instead of retried forever. */
   outbox_max_permanent_attempts: number;
+  /** Arena background loop (match clock, forfeits, pairing, WikiBot); off in unit tests. */
+  arena_loop_enabled: boolean;
+  /** Multiplies WikiBot's think time (e2e smoke uses e.g. 0.15). */
+  arena_bot_think_scale: number;
 }
 
 function read_int(name: string, fallback: number): number {
   const raw = process.env[name];
   const parsed = raw === undefined || raw === '' ? NaN : Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function read_float(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name];
+  const parsed = raw === undefined || raw === '' ? NaN : Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+}
+
+/** Known sample values that must never sign real tokens. */
+const weak_jwt_secrets = new Set(['change_me_to_a_long_random_secret', 'secret', 'changeme', 'change_me']);
+
+/** JWT_SECRET is required: random, at least 32 characters (openssl rand -hex 32). Unit tests get their own throwaway value. */
+export function read_jwt_secret(env: NodeJS.ProcessEnv = process.env): string {
+  const value = (env.JWT_SECRET ?? '').trim();
+  if (env.NODE_ENV === 'test') return value || 'test_only_jwt_secret_never_used_outside_unit_tests';
+  if (value.length < 32 || weak_jwt_secrets.has(value)) {
+    throw new Error('JWT_SECRET must be a random value of at least 32 characters (generate one with: openssl rand -hex 32)');
+  }
+  return value;
 }
 
 export function load_app_config(): app_config {
@@ -42,7 +65,7 @@ export function load_app_config(): app_config {
     // challenge generation runs a bounded bidirectional BFS against Wikipedia
     knowledge_generate_timeout_ms: read_int('KNOWLEDGE_GENERATE_TIMEOUT_MS', 60000),
     wiki_lang: (process.env.WIKI_LANG || 'en').toLowerCase(),
-    jwt_secret: process.env.JWT_SECRET || 'change_me_to_a_long_random_secret',
+    jwt_secret: read_jwt_secret(),
     jwt_expires_in: process.env.JWT_EXPIRES_IN || '7d',
     bcrypt_rounds: read_int('BCRYPT_ROUNDS', 10),
     run_migrations: (process.env.RUN_MIGRATIONS || 'true').toLowerCase() !== 'false',
@@ -58,6 +81,8 @@ export function load_app_config(): app_config {
     outbox_base_backoff_ms: Math.max(100, read_int('OUTBOX_BASE_BACKOFF_MS', 1000)),
     outbox_max_backoff_ms: Math.max(1000, read_int('OUTBOX_MAX_BACKOFF_MS', 300000)),
     outbox_max_permanent_attempts: Math.max(1, read_int('OUTBOX_MAX_PERMANENT_ATTEMPTS', 10)),
+    arena_loop_enabled: (process.env.ARENA_LOOP_ENABLED || 'true').toLowerCase() !== 'false',
+    arena_bot_think_scale: read_float('ARENA_BOT_THINK_SCALE', 1, 0.01, 10),
   };
 }
 

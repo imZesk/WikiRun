@@ -46,10 +46,14 @@ def current_profile(
     session: Session = Depends(get_session, scope="function"),
 ) -> profile:
     """The caller's profile; created lazily if the user_registered event has not been processed yet."""
+    return load_profile(session, user_id, x_user_nickname)
+
+
+def load_profile(session: Session, user_id: str, raw_nickname: str | None) -> profile:
     existing = session.get(profile, user_id)
     if existing is not None:
         return existing
-    nickname = (x_user_nickname or "").strip()[:20] or None
+    nickname = (raw_nickname or "").strip()[:20] or None
     return ensure_profile(session, user_id, nickname, now=utc_now(), authoritative=False)
 
 

@@ -84,7 +84,7 @@ export function PlayersPage() {
                 <span className="flex items-center gap-2"><CountryFlag code={option.code} label="" size={12} /> {option.name_en}</span>
               </ComboboxItem>
             ))}
-            <ComboboxEmpty>No country matches.</ComboboxEmpty>
+            <ComboboxEmpty>No country matches</ComboboxEmpty>
           </ComboboxContent>
         </Combobox>
         <ToggleGroup type="single" value={sort} onValueChange={(value: string) => value && set_param('sort', value)} aria-label="Sort players" className="md:ml-auto">
@@ -118,7 +118,7 @@ export function PlayersPage() {
       ) : (
         <EmptyState>
           <EmptyStateTitle>No runners match</EmptyStateTitle>
-          <EmptyStateDescription>Try another name or clear the country filter.</EmptyStateDescription>
+          <EmptyStateDescription>Try another name or clear the country filter</EmptyStateDescription>
         </EmptyState>
       )}
       {total !== undefined && total > page_size ? (

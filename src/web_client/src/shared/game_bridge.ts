@@ -10,6 +10,8 @@ export type game_event =
   | { kind: 'finished'; attempt_id: string; status: string }
   | { kind: 'navigate'; path: string }
   | { kind: 'error'; attempt_id: string; message: string }
+  /** The player pressed Give up: the shell asks with its own dialog and answers with give_up_answer */
+  | { kind: 'give_up_request'; attempt_id: string }
   | replay_state_event;
 
 /** Replay window -> shell, several times a second while playing and after every change. */
@@ -42,7 +44,18 @@ export type replay_action =
   | { action: 'seek'; position_ms: number }
   | { action: 'speed'; speed: replay_speed };
 
-export type shell_command = { kind: 'refresh' } | { kind: 'focus_article' } | ({ kind: 'replay_control' } & replay_action);
+/**
+ * Arena duels: the shell owns the server-synced match clock and pushes it into the game window
+ * (`duel_clock`, after every poll), and tells it when the match is decided (`arena_finished`).
+ */
+export type duel_command = { kind: 'duel_clock'; remaining_ms: number } | { kind: 'arena_finished'; result: 'win' | 'loss' | 'draw' | null };
+
+export type shell_command =
+  | { kind: 'refresh' }
+  | { kind: 'focus_article' }
+  | { kind: 'give_up_answer'; confirmed: boolean }
+  | ({ kind: 'replay_control' } & replay_action)
+  | duel_command;
 
 export interface game_message {
   channel: typeof game_channel;
@@ -54,7 +67,7 @@ export interface shell_message {
   command: shell_command;
 }
 
-const event_kinds = new Set(['ready', 'state', 'finished', 'navigate', 'error', 'replay_state']);
+const event_kinds = new Set(['ready', 'state', 'finished', 'navigate', 'error', 'replay_state', 'give_up_request']);
 const replay_phases = new Set<string>(['loading', 'ready', 'ended', 'error']);
 
 const is_count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -125,8 +138,17 @@ export function parse_shell_message(data: unknown): shell_command | null {
   if (!data || typeof data !== 'object') return null;
   const message = data as Partial<shell_message>;
   if (message.channel !== game_channel || !message.command || typeof message.command !== 'object') return null;
-  const command = message.command as { kind?: unknown; action?: unknown; position_ms?: unknown; speed?: unknown };
+  const command = message.command as { kind?: unknown; action?: unknown; position_ms?: unknown; speed?: unknown; confirmed?: unknown };
   if (command.kind === 'refresh' || command.kind === 'focus_article') return { kind: command.kind };
+  if (command.kind === 'give_up_answer') return { kind: 'give_up_answer', confirmed: (command as { confirmed?: unknown }).confirmed === true };
+  if (command.kind === 'duel_clock') {
+    const remaining_ms = (command as { remaining_ms?: unknown }).remaining_ms;
+    return is_count(remaining_ms) ? { kind: 'duel_clock', remaining_ms } : null;
+  }
+  if (command.kind === 'arena_finished') {
+    const result = (command as { result?: unknown }).result;
+    return { kind: 'arena_finished', result: result === 'win' || result === 'loss' || result === 'draw' ? result : null };
+  }
   if (command.kind !== 'replay_control') return null;
   switch (command.action) {
     case 'play':
@@ -150,8 +172,9 @@ export function post_to_game(frame_window: Window | null | undefined, command: s
   return true;
 }
 
-export function game_url(attempt_id: string): string {
-  return `/game.html?attempt_id=${encodeURIComponent(attempt_id)}`;
+export function game_url(attempt_id: string, duel_match_id?: string): string {
+  const base = `/game.html?attempt_id=${encodeURIComponent(attempt_id)}`;
+  return duel_match_id ? `${base}&duel=${encodeURIComponent(duel_match_id)}` : base;
 }
 
 export function replay_game_url(attempt_id: string): string {

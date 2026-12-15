@@ -16,7 +16,7 @@ services:
     <<: *env_file
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wikirun}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wikirun_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in src/.env}
       POSTGRES_DB: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -34,7 +34,7 @@ services:
     build: ./knowledge_service
     <<: *env_file
     environment:
-      KNOWLEDGE_DB_URL: ${KNOWLEDGE_DB_URL:-postgresql://wikirun:wikirun_dev_password@postgres:5432/knowledge_db}
+      KNOWLEDGE_DB_URL: ${KNOWLEDGE_DB_URL:?set KNOWLEDGE_DB_URL in src/.env}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
@@ -59,17 +59,19 @@ services:
     <<: *env_file
     environment:
       PORT: 3001
-      GAME_DB_URL: ${GAME_DB_URL:-postgresql://wikirun:wikirun_dev_password@postgres:5432/game_db}
+      GAME_DB_URL: ${GAME_DB_URL:?set GAME_DB_URL in src/.env}
       KNOWLEDGE_SERVICE_URL: ${KNOWLEDGE_SERVICE_URL:-http://knowledge_service:8000}
-      JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in src/.env (openssl rand -hex 32)}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       WIKI_LANG: ${WIKI_LANG:-en}
       KNOWLEDGE_ARTICLE_TIMEOUT_MS: ${KNOWLEDGE_ARTICLE_TIMEOUT_MS:-20000}
       KNOWLEDGE_GENERATE_TIMEOUT_MS: ${KNOWLEDGE_GENERATE_TIMEOUT_MS:-60000}
       # outbox dispatcher -> social_service POST /internal/events (no depends_on: the outbox retries with backoff)
       SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social_service:8100}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set INTERNAL_API_TOKEN in src/.env (openssl rand -hex 32)}
       SOCIAL_EVENTS_TIMEOUT_MS: ${SOCIAL_EVENTS_TIMEOUT_MS:-5000}
+      # arena: WikiBot think time multiplier (scripts/e2e_smoke.sh shortens it, e.g. ARENA_BOT_THINK_SCALE=0.15)
+      ARENA_BOT_THINK_SCALE: ${ARENA_BOT_THINK_SCALE:-1}
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,10 +90,10 @@ services:
     build: ./social_service
     <<: *env_file
     environment:
-      SOCIAL_DB_URL: ${SOCIAL_DB_URL:-postgresql://wikirun:wikirun_dev_password@postgres:5432/social_db}
+      SOCIAL_DB_URL: ${SOCIAL_DB_URL:?set SOCIAL_DB_URL in src/.env}
       MEDIA_DIR: /data/media
       VERIFIED_NICKNAMES: ${VERIFIED_NICKNAMES:-marco}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set INTERNAL_API_TOKEN in src/.env (openssl rand -hex 32)}
       SOCIAL_ADMIN_TOKEN: ${SOCIAL_ADMIN_TOKEN:-}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-3145728}
     volumes:
@@ -116,7 +118,7 @@ services:
       PORT: 3000
       GAME_SERVICE_URL: ${GAME_SERVICE_URL:-http://game_service:3001}
       KNOWLEDGE_SERVICE_URL: ${KNOWLEDGE_SERVICE_URL:-http://knowledge_service:8000}
-      JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in src/.env (openssl rand -hex 32)}
       # v3 pages fire ~10 API calls each (profile, achievements, heatmap, feed...), so the per-client budget is 600/min;
       # login/register keep their own strict bucket.
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
@@ -125,7 +127,7 @@ services:
       UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:-65000}
       MAX_UPSTREAM_RESPONSE_BYTES: ${MAX_UPSTREAM_RESPONSE_BYTES:-8388608}
       SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://social_service:8100}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set INTERNAL_API_TOKEN in src/.env (openssl rand -hex 32)}
       # only nginx may set X-Forwarded-For (direct hits on :3000 are rate limited by their socket address)
       TRUSTED_PROXY_HOSTS: ${TRUSTED_PROXY_HOSTS:-web_client}
     depends_on:

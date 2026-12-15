@@ -62,13 +62,15 @@ describe('knowledge_client', () => {
     const client = new knowledge_client(CONFIG);
     await client.hint('Sweden', 'Japan', ['Minecraft', 'Sweden'], '2026-12-01');
     await client.generate_challenge('2026-12-01', 2, 4);
+    await client.generate_challenge('2026-12-01', 2, 4, 'video_games', false);
     expect(JSON.parse(String(fetch_mock.mock.calls[0][1]?.body))).toEqual({
       current_title: 'Sweden',
       target_title: 'Japan',
       route_titles: ['Minecraft', 'Sweden'],
       utc_date: '2026-12-01',
     });
-    expect(JSON.parse(String(fetch_mock.mock.calls[1][1]?.body))).toEqual({ seed: '2026-12-01', min_hops: 2, max_hops: 4 });
+    expect(JSON.parse(String(fetch_mock.mock.calls[1][1]?.body))).toEqual({ seed: '2026-12-01', min_hops: 2, max_hops: 4, theme: 'general', allow_live: true });
+    expect(JSON.parse(String(fetch_mock.mock.calls[2][1]?.body))).toEqual({ seed: '2026-12-01', min_hops: 2, max_hops: 4, theme: 'video_games', allow_live: false });
   });
 
   it('maps network errors and timeouts to 503', async () => {

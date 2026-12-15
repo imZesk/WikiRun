@@ -1,0 +1,10 @@
+{
+ "default_theme": "general",
+ "themes": [
+  {"theme": "general", "label": "General", "description": "Anything goes: the classic daily race"},
+  {"theme": "video_games", "label": "Video games", "description": "Consoles, studios, characters and the games themselves"},
+  {"theme": "pop_culture", "label": "Pop culture", "description": "Films, TV, music and the people behind them"},
+  {"theme": "science_nature", "label": "Science & nature", "description": "Animals, plants, physics, space and inventions"},
+  {"theme": "history_geography", "label": "History & geography", "description": "Countries, cities, empires and the people who shaped them"}
+ ]
+}

@@ -17,7 +17,7 @@ The public entry point of WikiRun, built with NestJS 12 (ESM) on Node.js 22.13 o
 - Every other JSON body is still limited to 32 kB.
 - Auth levels:
   - **Protected routes** get a JWT check first: HS256 with the shared `JWT_SECRET`. A 401 comes back before anything reaches upstream.
-  - **Public:** `auth/register`, `auth/login`, `challenges/today`, `leaderboard`, `achievements`, `medals/catalog`, `geo/*`, `leaderboards/*`, `/media/*`, `health` and `docs`.
+  - **Public:** `auth/register`, `auth/login`, `themes`, `challenges/today`, `challenges/today/all` (token optional), `leaderboard`, `achievements`, `medals/catalog`, `geo/*`, `leaderboards/*`, `/media/*`, `health` and `docs`.
   - **Public with optional auth:** `profiles/*`, `players` and `replays/*`. A missing, expired or forged token is treated as anonymous, never a 401. For `profiles/*` and `players` a valid token adds the identity headers, so the answer includes `is_following`/`is_friend`. For `replays/*` (game_service) the bearer token is forwarded only once the gateway verified it, so game_service can apply the spoiler rule; an unverified token is dropped.
 - Path parameters `.` and `..` are rejected (404), because `fetch` would otherwise resolve them as dot segments and reach a different upstream route.
 - Security middleware: helmet with a strict CSP (`script-src 'self'`, images only from upload.wikimedia.org, which is enough for Swagger UI), CORS (`CORS_ORIGINS`, default: any origin; methods GET, POST, PATCH, DELETE) and a 32 kB JSON limit on request bodies.
@@ -53,16 +53,18 @@ The game: a race through the real English Wikipedia (full articles, click links 
 |---|---|---|
 | POST | /api/auth/register, /api/auth/login | public |
 | GET | /api/auth/me | bearer |
-| GET | /api/challenges/today | public (token optional, adds `already_played`) |
-| POST | /api/attempts `{mode}` | bearer |
+| GET | /api/themes | public (theme catalog) |
+| GET | /api/challenges/today?theme= | public (token optional, adds `already_played`); `theme` validated here (400) |
+| GET | /api/challenges/today/all | optional (one item per theme with `my_status`, `my_attempt_id`, `finishers_count`) |
+| POST | /api/attempts `{mode, theme?}` | bearer (`theme` validated here) |
 | GET | /api/attempts/{attempt_id} | bearer |
 | GET | /api/attempts/{attempt_id}/article | bearer (owner; 410 when finished) |
 | POST | /api/attempts/{attempt_id}/moves `{to_title, request_id, expected_version}` | bearer |
 | POST | /api/attempts/{attempt_id}/abandon | bearer |
 | GET | /api/attempts/{attempt_id}/result | bearer |
 | POST | /api/attempts/{attempt_id}/hint | bearer (practice only) |
-| GET | /api/leaderboard?challenge_id=&limit= | public |
-| GET | /api/replays/{attempt_id} | optional (spoiler rule in game_service: 403 for today's daily unless owner or finished) |
+| GET | /api/leaderboard?challenge_id=&theme=&limit= | public |
+| GET | /api/replays/{attempt_id} | optional (spoiler rule in game_service, per theme: 403 for today's daily of theme T unless owner or finished their own daily of T) |
 | GET | /api/replays/{attempt_id}/article?title= | optional (404 if the title is not in the replayed route) |
 | GET | /api/users/me/attempts | bearer |
 | GET | /api/health | public |
@@ -81,7 +83,7 @@ The game: a race through the real English Wikipedia (full articles, click links 
 | GET | /api/feed | bearer |
 | GET | /api/players?query=&country_code=&sort=xp\|streak\|recent&page=&page_size= | optional |
 | GET | /api/achievements, /api/medals/catalog | public |
-| GET | /api/leaderboards/streaks?order=current\|longest, /xp, /wins, /today_finishers | public |
+| GET | /api/leaderboards/streaks?order=current\|longest, /xp, /wins, /today_finishers?theme= | public |
 | GET | /api/geo/countries, /api/geo/regions?country_code=ES | public |
 | GET | /media/{file} (no /api prefix) | public |
 
@@ -115,7 +117,7 @@ npm run lint               # ESLint with the snake_case naming-convention rule
 | INTERNAL_API_TOKEN | empty (when set: sent to social_service as `X-Internal-Token`) |
 | UPLOAD_MAX_BYTES | 3145728 (avatar/banner file; +64 KiB multipart overhead) |
 | MAX_MEDIA_BYTES | 8388608 |
-| JWT_SECRET | change_me_to_a_long_random_secret |
+| JWT_SECRET | required, >= 32 random chars (`openssl rand -hex 32`) |
 | RATE_LIMIT_PER_MINUTE | 120 |
 | AUTH_RATE_LIMIT_PER_MINUTE | min(10, RATE_LIMIT_PER_MINUTE/6) |
 | UPLOAD_RATE_LIMIT_PER_MINUTE | 20 |

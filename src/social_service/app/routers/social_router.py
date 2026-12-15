@@ -9,6 +9,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.catalogs import get_catalogs
 from app.clock import utc_now, utc_today
 from app.db import get_session
 from app.deps import current_profile, optional_user_id
@@ -157,19 +158,23 @@ def leaderboard_wins(limit: int = Query(default=50, ge=1, le=100), session: Sess
 @social_router.get("/leaderboards/today_finishers")
 def today_finishers(
     utc_date: date | None = Query(default=None),
+    theme: str = Query(default="general", pattern="^(general|video_games|pop_culture|science_nature|history_geography)$"),
     limit: int = Query(default=100, ge=1, le=500),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict:
-    """Everyone who completed the daily on this UTC date (default today), in finishing order, with their streak.
-    Routes are never included; attempt_id opens the replay (GET /api/replays/{attempt_id}, spoiler-guarded by game_service)."""
+    """Everyone who completed the daily of `theme` (default general) on this UTC date (default today), in finishing order,
+    with their streak. Routes are never included; attempt_id opens the replay (GET /api/replays/{attempt_id},
+    spoiler-guarded per theme by game_service)."""
+    catalogs = get_catalogs()
     day = utc_date or utc_today()
-    total = session.scalar(select(func.count()).select_from(daily_completion).where(daily_completion.utc_date == day)) or 0
+    same_daily = (daily_completion.utc_date == day) & (daily_completion.theme == theme)
+    total = session.scalar(select(func.count()).select_from(daily_completion).where(same_daily)) or 0
     rows = session.execute(select(daily_completion, profile).join(profile, profile.user_id == daily_completion.user_id)
-                           .where(daily_completion.utc_date == day).order_by(daily_completion.finished_at, profile.nickname_key)
+                           .where(same_daily).order_by(daily_completion.finished_at, profile.nickname_key)
                            .limit(limit)).all()
     cards = summaries(session, [row[1] for row in rows])
-    items = [{"position": index, "attempt_id": done.attempt_id, "player": cards[owner.user_id], "status": done.status, "score": done.score, "hops": done.hops,
-              "elapsed_ms": done.elapsed_ms, "finished_at": iso(done.finished_at),
+    items = [{"position": index, "attempt_id": done.attempt_id, "theme": done.theme, "player": cards[owner.user_id], "status": done.status,
+              "score": done.score, "hops": done.hops, "elapsed_ms": done.elapsed_ms, "finished_at": iso(done.finished_at),
               "current_daily_streak": cards[owner.user_id]["current_daily_streak"]}
              for index, (done, owner) in enumerate(rows, start=1)]
-    return {"utc_date": day.isoformat(), "total": total, "items": items}
+    return {"utc_date": day.isoformat(), "theme": theme, "theme_label": catalogs.theme_label(theme), "total": total, "items": items}

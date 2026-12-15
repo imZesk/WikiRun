@@ -1,6 +1,9 @@
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { SignOut } from 'koala-icons';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogIcon, DialogTitle } from '@/components/ui/dialog';
 import { format_countdown, title_to_path } from '../../shared/format_utils';
-import { game_url } from '../../shared/game_bridge';
+import { game_url, post_to_game } from '../../shared/game_bridge';
 import { use_countdown, use_game_bridge, type game_bridge_handlers } from '../../hooks/use_game_bridge';
 import './retro_window.css';
 
@@ -28,11 +31,6 @@ export function RetroChrome({ page_title, src, frame_ref, frame_title, status, l
       <div className="wr_retro_titlebar">
         <img src="/favicon.svg" alt="" className="wr_retro_titlebar_icon" />
         <span className="wr_retro_title">{page_title ?? 'Loading…'} - WikiRun, the free race - Web Browser</span>
-        <span className="wr_retro_buttons" aria-hidden="true">
-          <span className="wr_retro_button">_</span>
-          <span className="wr_retro_button">□</span>
-          <span className="wr_retro_button wr_retro_button_close">×</span>
-        </span>
       </div>
       <div className="wr_retro_menubar" aria-hidden="true">
         <span>File</span>
@@ -70,10 +68,33 @@ interface retro_window_props extends game_bridge_handlers {
 /** The race: the MonoBook game of one attempt in the retro window, with clicks and the countdown in the status bar. */
 export function RetroWindow({ attempt_id, className, on_finished, on_navigate }: retro_window_props) {
   const frame_ref = useRef<HTMLIFrameElement>(null);
-  const state = use_game_bridge(frame_ref, attempt_id, { on_finished, on_navigate });
+  const [give_up_open, set_give_up_open] = useState(false);
+  const state = use_game_bridge(frame_ref, attempt_id, { on_finished, on_navigate, on_give_up_request: () => set_give_up_open(true) });
   const remaining = use_countdown(state.remaining_ms);
 
+  /** Every way of closing the dialog answers the game exactly once. */
+  const answer_give_up = (confirmed: boolean) => {
+    set_give_up_open(false);
+    post_to_game(frame_ref.current?.contentWindow, { kind: 'give_up_answer', confirmed });
+  };
+
   return (
+    <>
+    <Dialog open={give_up_open} onOpenChange={(open) => (open ? set_give_up_open(true) : answer_give_up(false))}>
+      <DialogContent>
+        <DialogIcon><SignOut /></DialogIcon>
+        <DialogHeader>
+          <DialogTitle>Give up this race</DialogTitle>
+          <DialogDescription>The race ends now and scores 0 points</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="ghost">Keep racing</Button>
+          </DialogClose>
+          <Button variant="destructive" onClick={() => answer_give_up(true)}>Give up</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     <RetroChrome
       className={className}
       label="Race window"
@@ -93,5 +114,6 @@ export function RetroWindow({ attempt_id, className, on_finished, on_navigate }:
         </>
       }
     />
+    </>
   );
 }

@@ -1,4 +1,4 @@
-"""Static data files (countries, Spanish regions, achievements, missions, medals) loaded once."""
+"""Static data files (countries, Spanish regions, achievements, missions, medals, themes) loaded once."""
 
 from __future__ import annotations
 
@@ -64,10 +64,24 @@ class catalog_store:
         self.static_medals: list[dict] = medals["static_medals"]
         self.icon_files: list[str] = medals["icon_files"]
         self.accent_palette: dict[str, str] = medals["accent_palette"]
+        themes = _load("themes.json")
+        self.default_theme: str = themes["default_theme"]
+        self.themes: list[dict] = themes["themes"]
+        self.theme_by_id: dict[str, dict] = {row["theme"]: row for row in self.themes}
+
+    # ---- themes
+    def theme_or_default(self, theme: str | None) -> str:
+        """Events written before themes existed (or with an unknown theme) count as the general daily."""
+        return theme if theme in self.theme_by_id else self.default_theme
+
+    def theme_label(self, theme: str | None) -> str:
+        return self.theme_by_id[self.theme_or_default(theme)]["label"]
 
     # ---- geo
     def icon_url(self, icon: str) -> str:
-        return f"{self.icon_base_url}{icon}.svg"
+        # plain names live under icon_base_url (/medals/); an absolute path ("/images/...") is served as is
+        base = "" if icon.startswith("/") else self.icon_base_url
+        return f"{base}{icon}.svg"
 
     def country_view(self, code: str | None) -> dict | None:
         row = self.country_by_code.get(code or "")

@@ -7,11 +7,23 @@ import { check_location } from '../shared/geo_data';
 import { article_links, load_article, resolve_title } from './mock_articles';
 import { load_db, random_id, save_db, today_utc, type mock_attempt, type mock_challenge, type mock_db, type mock_user } from './mock_db';
 import { replay_routes } from './mock_replays';
+import { arena_routes } from './mock_arena';
+import { default_theme, is_theme_id, theme_catalog, theme_list, type theme_id } from '../shared/themes';
 import { ensure_profile, seed_social, social_routes, seeded_today_finishers } from './mock_social';
 
 const rules_version = 2;
 const duration_s = 300;
-const daily_pair = { start_title: 'Minecraft', target_title: 'Stockholm', shortest_path: ['Minecraft', 'Mojang Studios', 'Stockholm'] };
+// Five themed dailies over the four bundled articles (mock mode has no other real pages).
+const daily_pairs: Record<theme_id, { start_title: string; target_title: string; shortest_path: string[] }> = {
+  general: { start_title: 'Minecraft', target_title: 'Stockholm', shortest_path: ['Minecraft', 'Mojang Studios', 'Stockholm'] },
+  video_games: { start_title: 'Markus Persson', target_title: 'Minecraft', shortest_path: ['Markus Persson', 'Minecraft'] },
+  pop_culture: { start_title: 'Stockholm', target_title: 'Markus Persson', shortest_path: ['Stockholm', 'Markus Persson'] },
+  science_nature: { start_title: 'Minecraft', target_title: 'Markus Persson', shortest_path: ['Minecraft', 'Markus Persson'] },
+  history_geography: { start_title: 'Mojang Studios', target_title: 'Stockholm', shortest_path: ['Mojang Studios', 'Stockholm'] },
+};
+
+export const theme_of_challenge = (challenge: mock_challenge): theme_id => (is_theme_id(challenge.theme) ? challenge.theme : default_theme);
+const theme_fields = (theme: theme_id) => ({ theme, theme_label: theme_catalog[theme].label });
 const practice_pairs = [
   { start_title: 'Stockholm', target_title: 'Markus Persson', shortest_path: ['Stockholm', 'Markus Persson'] },
   { start_title: 'Markus Persson', target_title: 'Minecraft', shortest_path: ['Markus Persson', 'Minecraft'] },
@@ -38,15 +50,43 @@ export function user_for(db: mock_db, token: string | null): mock_user | null {
   return db.users.find((user) => user.user_id === user_id) ?? null;
 }
 
-function make_challenge(db: mock_db, mode: attempt_mode, pair: { start_title: string; target_title: string; shortest_path: string[] }, utc_date: string | null): mock_challenge {
-  const challenge: mock_challenge = { challenge_id: random_id(), utc_date, mode, duration_s, ...pair };
+function make_challenge(db: mock_db, mode: attempt_mode, pair: { start_title: string; target_title: string; shortest_path: string[] }, utc_date: string | null, theme: theme_id = default_theme): mock_challenge {
+  const challenge: mock_challenge = { challenge_id: random_id(), utc_date, mode, theme, duration_s, ...pair };
   db.challenges.push(challenge);
   return challenge;
 }
 
-function daily_challenge(db: mock_db): mock_challenge {
+function daily_challenge(db: mock_db, theme: theme_id = default_theme): mock_challenge {
   const date = today_utc();
-  return db.challenges.find((item) => item.mode === 'daily' && item.utc_date === date) ?? make_challenge(db, 'daily', daily_pair, date);
+  return (
+    db.challenges.find((item) => item.mode === 'daily' && item.utc_date === date && theme_of_challenge(item) === theme) ??
+    make_challenge(db, 'daily', daily_pairs[theme], date, theme)
+  );
+}
+
+function theme_param(raw: string | null | undefined): theme_id | null {
+  if (raw === null || raw === undefined || raw === '') return default_theme;
+  return is_theme_id(raw) ? raw : null;
+}
+
+async function today_shape(db: mock_db, challenge: mock_challenge, user: mock_user | null) {
+  const start = await load_article(challenge.start_title);
+  const target = await load_article(challenge.target_title);
+  const own = user ? db.attempts.find((item) => item.user_id === user.user_id && item.challenge_id === challenge.challenge_id) : undefined;
+  if (own) expire_if_needed(own);
+  return {
+    challenge_id: challenge.challenge_id,
+    utc_date: challenge.utc_date,
+    ...theme_fields(theme_of_challenge(challenge)),
+    start: start.summary,
+    target: target.summary,
+    duration_s: challenge.duration_s,
+    rules_version,
+    shortest_hops: challenge.shortest_path.length - 1,
+    already_played: Boolean(own),
+    attempt_id: own?.attempt_id ?? null,
+    own,
+  };
 }
 
 export function challenge_of(db: mock_db, attempt: mock_attempt): mock_challenge {
@@ -90,6 +130,7 @@ async function state_of(db: mock_db, attempt: mock_attempt): Promise<attempt_sta
   return {
     attempt_id: attempt.attempt_id,
     mode: attempt.mode,
+    ...theme_fields(theme_of_challenge(challenge)),
     status: attempt.status,
     version: attempt.version,
     hops: attempt.hops,
@@ -158,34 +199,45 @@ const game_routes: [string, RegExp, mock_handler][] = [
     if (!user) return fail(401, 'unauthorized', 'Missing or invalid token.');
     return reply(200, { user_id: user.user_id, nickname: user.nickname, created_at: user.created_at, country_code: user.country_code, region_code: user.region_code });
   }],
-  ['GET', /^\/challenges\/today$/, async (request, _url, _match, db) => {
-    const challenge = daily_challenge(db);
+  ['GET', /^\/themes$/, () => reply(200, { items: theme_list.map((item) => ({ theme: item.id, label: item.label, description: item.description })) })],
+  ['GET', /^\/challenges\/today$/, async (request, url, _match, db) => {
+    const theme = theme_param(url.searchParams.get('theme'));
+    if (!theme) return fail(400, 'bad_request', 'unknown theme');
+    const { own: _own, ...shape } = await today_shape(db, daily_challenge(db, theme), user_for(db, request.token));
+    return reply(200, shape);
+  }],
+  ['GET', /^\/challenges\/today\/all$/, async (request, _url, _match, db) => {
     const user = user_for(db, request.token);
-    const start = await load_article(challenge.start_title);
-    const target = await load_article(challenge.target_title);
-    return reply(200, {
-      challenge_id: challenge.challenge_id,
-      utc_date: challenge.utc_date,
-      start: start.summary,
-      target: target.summary,
-      duration_s: challenge.duration_s,
-      rules_version,
-      already_played: Boolean(user && db.attempts.some((item) => item.user_id === user.user_id && item.challenge_id === challenge.challenge_id)),
-    });
+    const items = [];
+    for (const info of theme_list) {
+      const challenge = daily_challenge(db, info.id);
+      const { own, ...shape } = await today_shape(db, challenge, user);
+      const finishers = db.attempts.filter((item) => item.challenge_id === challenge.challenge_id && item.status !== 'active').length;
+      items.push({
+        ...shape,
+        my_status: own?.status ?? null,
+        my_attempt_id: own?.attempt_id ?? null,
+        finishers_count: finishers + seeded_today_finishers(db, info.id).length,
+      });
+    }
+    return reply(200, { utc_date: today_utc(), items });
   }],
   ['POST', /^\/attempts$/, async (request, _url, _match, db) => {
     const user = user_for(db, request.token);
     if (!user) return fail(401, 'unauthorized', 'Missing or invalid token.');
-    const mode = (request.body as { mode?: string })?.mode;
+    const body = request.body as { mode?: string; theme?: string };
+    const mode = body?.mode;
     if (mode !== 'daily' && mode !== 'practice') return fail(400, 'bad_request', 'mode must be daily or practice');
+    const theme = theme_param(body.theme);
+    if (!theme) return fail(400, 'bad_request', 'unknown theme');
     let challenge: mock_challenge;
     if (mode === 'daily') {
-      challenge = daily_challenge(db);
+      challenge = daily_challenge(db, theme);
       const existing = db.attempts.find((item) => item.user_id === user.user_id && item.challenge_id === challenge.challenge_id);
-      if (existing) return fail(409, 'conflict', 'You have already played today’s race.');
+      if (existing) return fail(409, 'conflict', `You have already played today’s ${theme_catalog[theme].label.toLowerCase()} race.`);
     } else {
       const pair = practice_pairs[Math.floor(Math.random() * practice_pairs.length)] ?? practice_pairs[0]!;
-      challenge = make_challenge(db, 'practice', pair, null);
+      challenge = make_challenge(db, 'practice', pair, null, theme);
     }
     const attempt: mock_attempt = {
       attempt_id: random_id(), user_id: user.user_id, challenge_id: challenge.challenge_id, mode,
@@ -261,6 +313,7 @@ const game_routes: [string, RegExp, mock_handler][] = [
       shortest_hops: challenge.shortest_path.length - 1,
       mode: attempt.mode,
       utc_date: challenge.utc_date,
+      ...theme_fields(theme_of_challenge(challenge)),
     };
     return reply(200, result);
   }],
@@ -282,18 +335,20 @@ const game_routes: [string, RegExp, mock_handler][] = [
   }],
   ['GET', /^\/leaderboard$/, (_request, url, _match, db) => {
     const challenge_id = url.searchParams.get('challenge_id');
-    const challenge = challenge_id ? db.challenges.find((item) => item.challenge_id === challenge_id) : daily_challenge(db);
+    const theme = theme_param(url.searchParams.get('theme'));
+    if (!theme) return fail(400, 'bad_request', 'unknown theme');
+    const challenge = challenge_id ? db.challenges.find((item) => item.challenge_id === challenge_id) : daily_challenge(db, theme);
     if (!challenge) return fail(404, 'not_found', 'Challenge not found.');
     const limit = Number(url.searchParams.get('limit') ?? 20);
     const players = db.attempts
       .filter((item) => item.challenge_id === challenge.challenge_id && item.mode === 'daily' && item.status === 'won')
       .map((item) => ({ attempt_id: item.attempt_id, nickname: db.users.find((user) => user.user_id === item.user_id)?.nickname ?? '?', score: item.score ?? 0, hops: item.hops, elapsed_ms: item.elapsed_ms ?? 0 }));
-    const rivals = seeded_today_finishers(db).filter((item) => item.status === 'won').map((item) => ({ attempt_id: item.attempt_id, nickname: item.nickname, score: item.score ?? 0, hops: item.hops, elapsed_ms: item.elapsed_ms ?? 0 }));
+    const rivals = seeded_today_finishers(db, theme_of_challenge(challenge)).filter((item) => item.status === 'won').map((item) => ({ attempt_id: item.attempt_id, nickname: item.nickname, score: item.score ?? 0, hops: item.hops, elapsed_ms: item.elapsed_ms ?? 0 }));
     const items = [...players, ...rivals]
       .sort((left, right) => right.score - left.score || left.elapsed_ms - right.elapsed_ms)
       .slice(0, limit)
       .map((item, index) => ({ rank: index + 1, ...item }));
-    return reply(200, { challenge_id: challenge.challenge_id, items });
+    return reply(200, { challenge_id: challenge.challenge_id, utc_date: challenge.utc_date, ...theme_fields(theme_of_challenge(challenge)), items });
   }],
   ['GET', /^\/users\/me\/attempts$/, (request, _url, _match, db) => {
     const user = user_for(db, request.token);
@@ -304,7 +359,7 @@ const game_routes: [string, RegExp, mock_handler][] = [
         expire_if_needed(item);
         const challenge = challenge_of(db, item);
         return {
-          attempt_id: item.attempt_id, mode: item.mode, status: item.status, score: item.score, hops: item.hops,
+          attempt_id: item.attempt_id, mode: item.mode, ...theme_fields(theme_of_challenge(challenge)), status: item.status, score: item.score, hops: item.hops,
           utc_date: challenge.utc_date, start_title: challenge.start_title, target_title: challenge.target_title, started_at: item.started_at,
         };
       })
@@ -321,8 +376,8 @@ function seed_demo_user(db: mock_db): void {
 }
 
 /** Lets the race view and the result page find the challenge of an attempt in the social layer. */
-export function today_daily_challenge(db: mock_db): mock_challenge {
-  return daily_challenge(db);
+export function today_daily_challenge(db: mock_db, theme: theme_id = default_theme): mock_challenge {
+  return daily_challenge(db, theme);
 }
 
 export async function mock_transport(request: transport_request): Promise<transport_response> {
@@ -331,7 +386,7 @@ export async function mock_transport(request: transport_request): Promise<transp
   const db = load_db();
   seed_social(db);
   seed_demo_user(db);
-  for (const [method, pattern, route_handler] of [...game_routes, ...replay_routes, ...social_routes]) {
+  for (const [method, pattern, route_handler] of [...game_routes, ...replay_routes, ...arena_routes, ...social_routes]) {
     const match = url.pathname.match(pattern);
     if (method === request.method && match) {
       const response = await route_handler(request, url, match, db);

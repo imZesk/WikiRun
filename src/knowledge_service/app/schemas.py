@@ -56,10 +56,16 @@ class summary_response(BaseModel):
     thumbnail_url: str | None
 
 
+theme_name = Literal["general", "video_games", "pop_culture", "science_nature", "history_geography"]
+
+
 class generate_challenge_request(BaseModel):
     seed: str = Field(min_length=1, max_length=200)
     min_hops: int = Field(default=2, ge=1, le=6)
     max_hops: int = Field(default=4, ge=1, le=6)
+    theme: theme_name = "general"
+    # false: skip the live BFS and pick straight from the theme's verified pairs (fast fallback)
+    allow_live: bool = True
 
     @field_validator("max_hops")
     @classmethod
@@ -75,6 +81,20 @@ class generate_challenge_response(BaseModel):
     shortest_hops: int
     shortest_path: list[str]
     source: Literal["wikidata", "seed"]
+    theme: theme_name = "general"
+
+
+class theme_item(BaseModel):
+    theme: theme_name
+    label: str
+    description: str
+    categories: list[str]
+    candidate_count: int
+    verified_pair_count: int
+
+
+class themes_response(BaseModel):
+    items: list[theme_item]
 
 
 class hint_request(BaseModel):
@@ -91,3 +111,44 @@ class hint_response(BaseModel):
 
 class import_response(BaseModel):
     status: Literal["started", "already_running"]
+
+
+class arena_pair_request(BaseModel):
+    # null = any theme
+    theme: theme_name | None = None
+    utc_date: date | None = None
+    # fetch the target's backlinks in the background so the first proximity check is instant
+    warm: bool = True
+
+
+class arena_pair_response(BaseModel):
+    start_title: str
+    target_title: str
+    shortest_hops: int
+    shortest_path: list[str]
+    theme: theme_name
+
+
+class arena_proximity_request(BaseModel):
+    title: str = title_field
+    target: str = title_field
+    utc_date: date | None = None
+
+
+class arena_proximity_response(BaseModel):
+    proximity: Literal["far", "two_clicks", "one_click", "arrived"]
+
+
+class arena_bot_move_request(BaseModel):
+    current_title: str = title_field
+    target_title: str = title_field
+    target_description: str | None = Field(default=None, max_length=600)
+    visited: list[str] = Field(default_factory=list, max_length=500)
+    skill: float = Field(default=0.5, ge=0.0, le=1.0)
+    utc_date: date | None = None
+
+
+class arena_bot_move_response(BaseModel):
+    choice: str
+    reason: str
+    source: Literal["llm", "fallback", "direct"]

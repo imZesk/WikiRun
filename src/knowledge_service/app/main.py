@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from app.arena.arena_service import arena_service, bot_mover
 from app.challenge.challenge_generator import challenge_generator
 from app.config import get_settings
 from app.db import get_engine, init_engine
@@ -52,7 +53,9 @@ def _prepare_database(seed_enabled: bool, attempts: int = 15, delay_s: float = 2
     if seed_enabled:
         from app.seed.seed_loader import ensure_candidate_pool, ensure_verified_pairs
 
-        snapshot_id = ensure_candidate_pool()
+        from app.importer.candidate_importer import source_query_hash
+
+        snapshot_id = ensure_candidate_pool(current_query_hash=source_query_hash(get_settings().candidate_min_sitelinks))
         pair_count = ensure_verified_pairs()
         logger.info("seed_ready", extra={"candidate_snapshot_id": snapshot_id, "seed_pairs": pair_count})
 
@@ -63,6 +66,7 @@ def create_app(
     scheduler_enabled: bool | None = None,
     hints: hint_service | None = None,
     wiki: wikipedia_client | None = None,
+    bot: bot_mover | None = None,
 ) -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -100,6 +104,7 @@ def create_app(
                 pregenerator,
                 settings.pregenerate_hour,
                 settings.pregenerate_minute,
+                settings.pregenerate_theme_gap_s,
             )
             scheduler.start()
             threading.Thread(target=client.probe, name="wikipedia_probe", daemon=True).start()
@@ -136,6 +141,15 @@ def create_app(
     app.state.grounding = grounding_builder(articles)
     app.state.hint_service = hints or hint_service(
         settings.deepseek_api_key, settings.llm_model, settings.llm_timeout_s, base_url=settings.llm_base_url
+    )
+    app.state.arena = arena_service(articles)
+    app.state.bot_mover = bot or bot_mover(
+        app.state.arena,
+        settings.deepseek_api_key,
+        settings.llm_model,
+        settings.arena_bot_llm_timeout_s,
+        base_url=settings.llm_base_url,
+        max_tokens=settings.arena_bot_max_tokens,
     )
     app.include_router(internal_router)
 

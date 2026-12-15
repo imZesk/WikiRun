@@ -1,0 +1,14 @@
+{
+  "name": "wikirun_deck",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Generator of presentation/wikirun_final_presentation.pptx",
+  "scripts": {
+    "prepare_assets": "node prepare_assets.js",
+    "build": "node build.js wikirun_final_presentation.pptx"
+  },
+  "dependencies": {
+    "pptxgenjs": "^3.12.0",
+    "sharp": "^0.35.6"
+  }
+}

@@ -6,6 +6,7 @@ import { LandingFooter } from '../components/landing/landing_footer';
 import { LandingHero } from '../components/landing/landing_hero';
 import { LandingNav } from '../components/landing/landing_nav';
 import { MedalsShowcase } from '../components/landing/medals_showcase';
+import { RankedSection } from '../components/landing/ranked_section';
 import { SocialSection } from '../components/landing/social_section';
 
 /** The welcome page: full-bleed, outside the app shell, always dark on black. */
@@ -25,6 +26,7 @@ export function LandingPage() {
         <HowItWorks />
         <MedalsShowcase />
         <SocialSection />
+        <RankedSection />
         <ClosingCta />
       </main>
       <LandingFooter />

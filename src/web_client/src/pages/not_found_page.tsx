@@ -9,8 +9,8 @@ export function NotFoundPage() {
   return (
     <LayoutContainer width="narrow" center>
       <EmptyState>
-        <EmptyStateTitle>This page has no article</EmptyStateTitle>
-        <EmptyStateDescription>The link you followed leads nowhere. Try today’s race instead.</EmptyStateDescription>
+        <EmptyStateTitle><h1>This page has no article</h1></EmptyStateTitle>
+        <EmptyStateDescription>The link you followed leads nowhere. Try today’s race instead</EmptyStateDescription>
         <EmptyStateActions>
           <Button asChild><Link to="/">Go home</Link></Button>
         </EmptyStateActions>

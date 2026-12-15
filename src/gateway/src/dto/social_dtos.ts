@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { theme_ids } from './game_dtos.js';
 
 // Swagger DTOs for the social API (served by social_service, proxied by the gateway).
 // Response classes document the contract; request classes are also validated here before forwarding.
@@ -189,6 +190,8 @@ export class follow_list_response {
 export class public_attempt {
   @ApiProperty({ format: 'uuid' }) attempt_id: string;
   @ApiProperty({ enum: ['daily', 'practice'] }) mode: string;
+  @ApiProperty({ enum: theme_ids, description: 'themed daily (practice races and pre-theme rows: general unless themed)' }) theme: string;
+  @ApiProperty({ example: 'General' }) theme_label: string;
   @ApiProperty({ enum: ['won', 'lost', 'expired', 'abandoned'] }) status: string;
   @ApiProperty() score: number;
   @ApiProperty() hops: number;
@@ -351,8 +354,9 @@ export class leaderboard_social_response {
 export class today_finisher {
   @ApiProperty({ description: 'Finishing order (1 = first to finish today)' }) position: number;
   @ApiProperty({ format: 'uuid', description: 'Opens GET /api/replays/{attempt_id} (spoiler-guarded)' }) attempt_id: string;
+  @ApiProperty({ enum: theme_ids }) theme: string;
   @ApiProperty({ type: player_summary }) player: player_summary;
-  @ApiProperty({ enum: ['won', 'lost'] }) status: string;
+  @ApiProperty({ enum: ['won', 'lost', 'expired'] }) status: string;
   @ApiProperty() score: number;
   @ApiProperty() hops: number;
   @ApiProperty() elapsed_ms: number;
@@ -362,6 +366,8 @@ export class today_finisher {
 
 export class today_finishers_response {
   @ApiProperty({ format: 'date' }) utc_date: string;
+  @ApiProperty({ enum: theme_ids }) theme: string;
+  @ApiProperty({ example: 'General' }) theme_label: string;
   @ApiProperty() total: number;
   @ApiProperty({ type: [today_finisher] }) items: today_finisher[];
 }

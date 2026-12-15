@@ -16,6 +16,8 @@ import type {
   move_request,
   register_request,
   replay,
+  themes_response,
+  today_all_response,
   today_challenge,
 } from './api_types';
 import { clear_session, get_token } from './auth_store';
@@ -166,9 +168,15 @@ export const api_client = {
   login: (payload: auth_request) => request<auth_response>('POST', '/auth/login', payload),
   get_me: () => request<me_response>('GET', '/auth/me', undefined, { auth: 'required' }),
 
-  get_today_challenge: () => request<today_challenge>('GET', '/challenges/today', undefined, { auth: 'optional' }),
+  get_themes: () => request<themes_response>('GET', '/themes'),
+  get_today_challenge: (theme?: string) =>
+    request<today_challenge>('GET', `/challenges/today${query_string({ theme })}`, undefined, { auth: 'optional' }),
+  /** All of today's themed dailies, with the viewer's status when logged in. */
+  get_today_all: () => request<today_all_response>('GET', '/challenges/today/all', undefined, { auth: 'optional' }),
 
-  create_attempt: (mode: attempt_mode) => request<attempt_state>('POST', '/attempts', { mode }, { auth: 'required' }),
+  /** Daily: one ranked attempt per theme per UTC day. Practice with a theme: a random verified pair of it. */
+  create_attempt: (mode: attempt_mode, theme?: string) =>
+    request<attempt_state>('POST', '/attempts', theme ? { mode, theme } : { mode }, { auth: 'required' }),
   get_attempt: (attempt_id: string) =>
     request<attempt_state>('GET', `/attempts/${segment(attempt_id)}`, undefined, { auth: 'required' }),
   get_article: (attempt_id: string) =>
@@ -187,8 +195,8 @@ export const api_client = {
   get_replay_article: (attempt_id: string, title: string) =>
     request<article_page>('GET', `/replays/${segment(attempt_id)}/article${query_string({ title })}`, undefined, { auth: 'optional' }),
 
-  get_leaderboard: (challenge_id?: string, limit = 20) =>
-    request<leaderboard_response>('GET', `/leaderboard${query_string({ challenge_id, limit })}`),
+  get_leaderboard: (challenge_id?: string, limit = 20, theme?: string) =>
+    request<leaderboard_response>('GET', `/leaderboard${query_string({ challenge_id, theme: challenge_id ? undefined : theme, limit })}`),
   get_my_attempts: () => request<history_response>('GET', '/users/me/attempts', undefined, { auth: 'required' }),
   get_health: () => request<health_response>('GET', '/health'),
 };

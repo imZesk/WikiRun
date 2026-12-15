@@ -93,12 +93,14 @@ class follow(base_model):
 
 
 class daily_completion(base_model):
-    """One row per user per UTC date with a finished (won/lost) daily attempt: streaks, heatmap, today's finishers."""
+    """One row per user, UTC date and theme with a finished (won/expired/lost) daily attempt: streaks (a day counts
+    once whatever the number of themes), heatmap, today's finishers per theme."""
 
     __tablename__ = "daily_completion"
 
     user_id: Mapped[str] = mapped_column(ForeignKey("profile.user_id", ondelete="CASCADE"), primary_key=True)
     utc_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    theme: Mapped[str] = mapped_column(String(32), primary_key=True, default="general", server_default="general")
     attempt_id: Mapped[str] = mapped_column(String(36))
     status: Mapped[str] = mapped_column(String(16))
     score: Mapped[int] = mapped_column(Integer, default=0)
@@ -106,7 +108,7 @@ class daily_completion(base_model):
     elapsed_ms: Mapped[int] = mapped_column(Integer, default=0)
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (Index("daily_completion_date_idx", "utc_date", "finished_at"),)
+    __table_args__ = (Index("daily_completion_date_theme_idx", "utc_date", "theme", "finished_at"),)
 
 
 class race_result(base_model):
@@ -117,6 +119,7 @@ class race_result(base_model):
     attempt_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("profile.user_id", ondelete="CASCADE"))
     mode: Mapped[str] = mapped_column(String(16))
+    theme: Mapped[str] = mapped_column(String(32), default="general", server_default="general")
     status: Mapped[str] = mapped_column(String(16))
     score: Mapped[int] = mapped_column(Integer, default=0)
     hops: Mapped[int] = mapped_column(Integer, default=0)
@@ -131,6 +134,25 @@ class race_result(base_model):
     rewards: Mapped[dict] = mapped_column(json_doc, default=dict)
 
     __table_args__ = (Index("race_result_user_idx", "user_id", "finished_at"),)
+
+
+class arena_result(base_model):
+    """One finished ranked match per human player (arena_match_finished); also guards against re-emitted matches."""
+
+    __tablename__ = "arena_result"
+
+    match_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("profile.user_id", ondelete="CASCADE"), primary_key=True)
+    opponent_kind: Mapped[str] = mapped_column(String(8))
+    opponent_nickname: Mapped[str | None] = mapped_column(String(64))
+    result: Mapped[str] = mapped_column(String(8))
+    delta: Mapped[int] = mapped_column(Integer, default=0)
+    rank_id: Mapped[str | None] = mapped_column(String(32))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    xp_gained: Mapped[int] = mapped_column(Integer, default=0)
+    rewards: Mapped[dict] = mapped_column(json_doc, default=dict)
+
+    __table_args__ = (Index("arena_result_user_idx", "user_id", "finished_at"),)
 
 
 class user_achievement(base_model):
@@ -179,3 +201,35 @@ class processed_event(base_model):
 
 def create_schema(engine: Engine) -> None:
     base_model.metadata.create_all(engine)
+    upgrade_schema(engine)
+
+
+def upgrade_schema(engine: Engine) -> None:
+    """In-place upgrades of tables created by older versions (create_all never alters an existing table).
+
+    Themed dailies: race_result and daily_completion gain `theme` (existing rows become `general`), and the
+    daily_completion primary key becomes (user_id, utc_date, theme)."""
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as connection:
+        def has_column(table: str) -> bool:
+            return connection.exec_driver_sql(
+                "SELECT 1 FROM information_schema.columns WHERE table_name = %(table)s AND column_name = 'theme'",
+                {"table": table},
+            ).first() is not None
+
+        if not has_column("race_result"):
+            connection.exec_driver_sql("ALTER TABLE race_result ADD COLUMN IF NOT EXISTS theme varchar(32) NOT NULL DEFAULT 'general'")
+        if not has_column("daily_completion"):
+            connection.exec_driver_sql("LOCK TABLE daily_completion IN ACCESS EXCLUSIVE MODE")
+            connection.exec_driver_sql(
+                "ALTER TABLE daily_completion ADD COLUMN IF NOT EXISTS theme varchar(32) NOT NULL DEFAULT 'general'"
+            )
+            connection.exec_driver_sql(
+                "ALTER TABLE daily_completion DROP CONSTRAINT IF EXISTS daily_completion_pkey, "
+                "ADD CONSTRAINT daily_completion_pkey PRIMARY KEY (user_id, utc_date, theme)"
+            )
+            connection.exec_driver_sql("DROP INDEX IF EXISTS daily_completion_date_idx")
+            connection.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS daily_completion_date_theme_idx ON daily_completion (utc_date, theme, finished_at)"
+            )

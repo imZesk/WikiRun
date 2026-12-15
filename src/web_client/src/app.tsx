@@ -21,6 +21,9 @@ const AchievementsPage = lazy(() => import('./pages/achievements_page').then((mo
 const LoginPage = lazy(() => import('./pages/auth_pages').then((module) => ({ default: module.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/auth_pages').then((module) => ({ default: module.RegisterPage })));
 const CreditsPage = lazy(() => import('./pages/credits_page').then((module) => ({ default: module.CreditsPage })));
+const ArenaPage = lazy(() => import('./pages/arena_page').then((module) => ({ default: module.ArenaPage })));
+const ArenaMatchPage = lazy(() => import('./pages/arena_match_page').then((module) => ({ default: module.ArenaMatchPage })));
+const ArenaReplayPage = lazy(() => import('./pages/arena_replay_page').then((module) => ({ default: module.ArenaReplayPage })));
 const NotFoundPage = lazy(() => import('./pages/not_found_page').then((module) => ({ default: module.NotFoundPage })));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -87,10 +90,14 @@ export function App() {
           <Route path="/play/:mode" element={<RequireAuth><PlayPage /></RequireAuth>} />
           <Route path="/result/:attempt_id" element={<RequireAuth><ResultPage /></RequireAuth>} />
           <Route path="/replay/:attempt_id" element={<ReplayPage />} />
+          <Route path="/arena" element={<ArenaPage />} />
+          <Route path="/arena/match/:match_id" element={<RequireAuth><ArenaMatchPage /></RequireAuth>} />
+          <Route path="/arena/replay/:match_id" element={<ArenaReplayPage />} />
           <Route path="/leaderboards" element={<LeaderboardsPage />} />
           <Route path="/players" element={<PlayersPage />} />
           <Route path="/u/:nickname" element={<ProfilePage />} />
           <Route path="/me/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+          <Route path="/settings" element={<Navigate to="/me/settings" replace />} />
           <Route path="/missions" element={<RequireAuth><MissionsPage /></RequireAuth>} />
           <Route path="/achievements" element={<AchievementsPage />} />
           <Route path="/login" element={<LoginPage />} />

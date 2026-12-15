@@ -141,6 +141,22 @@ class article_service:
         with session_scope() as session:
             return session.get(redirect_model, (self.lang, title))
 
+    def cached_canonical_titles(self, titles: list[str], chunk_size: int = 500) -> dict[str, str]:
+        """title -> canonical title for every title whose redirect resolution is cached (no Wikipedia request).
+        Titles without a cached resolution are left out (callers treat them as canonical)."""
+        mapping: dict[str, str] = {}
+        unique = list(dict.fromkeys(title for title in titles if title))
+        with session_scope() as session:
+            for index in range(0, len(unique), chunk_size):
+                chunk = unique[index:index + chunk_size]
+                rows = session.execute(
+                    select(redirect_model.from_title, redirect_model.to_title).where(
+                        redirect_model.lang == self.lang, redirect_model.from_title.in_(chunk)
+                    )
+                ).all()
+                mapping.update({from_title: to_title for from_title, to_title in rows})
+        return mapping
+
     def resolve(self, raw_title: str, budget: request_budget | None = None) -> resolved_title:
         """Normalise + follow redirects to the canonical main-namespace title (cached in the redirect table).
 
@@ -217,6 +233,14 @@ class article_service:
                     raw_html = self.client.revision_html(revision_id, budget)
                 except wikipedia_not_found_error as error:
                     raise article_not_found_error(str(error)) from error
+                except wikipedia_unavailable_error:
+                    # the pinned revision could not be re-fetched: an older render of it (or of today's pin) is
+                    # better than a 503, and keeps everybody on the pinned revision
+                    if revision is not None:
+                        return self._record(revision)
+                    if stale is not None:
+                        return self._record(stale)
+                    raise
             revision = self._store_revision(canonical, display_title, revision_id, raw_html)
 
         if pin is None:

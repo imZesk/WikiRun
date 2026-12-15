@@ -16,6 +16,8 @@ export interface mock_challenge {
   challenge_id: string;
   utc_date: string | null;
   mode: attempt_mode;
+  /** Themed daily ("general", "video_games", ...); older mock data has none (= general). */
+  theme?: string;
   start_title: string;
   target_title: string;
   duration_s: number;

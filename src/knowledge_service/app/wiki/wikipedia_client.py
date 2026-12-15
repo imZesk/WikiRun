@@ -21,6 +21,8 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -30,7 +32,9 @@ logger = logging.getLogger("knowledge_service.wikipedia_client")
 
 max_backoff_s = 10.0
 max_redirect_hops = 3
-default_user_agent = "WikiRunStudentProject/1.0 (educational project)"
+# Wikimedia etiquette: never more than this many requests in flight from this process
+max_concurrent_requests = 3
+default_user_agent = "WikiRunStudentProject/1.0 (https://github.com/imzesk; educational project) httpx"
 
 
 class wikipedia_unavailable_error(Exception):
@@ -71,6 +75,26 @@ class page_html_result:
     redirected_from: list[str]
 
 
+def parse_retry_after(value: str | None, now: float | None = None) -> float | None:
+    """Retry-After in seconds: delta-seconds ("120") or an HTTP-date ("Wed, 02 Dec 2026 10:00:00 GMT"). None when
+    absent or unparsable; a date in the past gives 0."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        moment = parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    current = now if now is not None else time.time()
+    return max(0.0, moment.timestamp() - current)
+
+
 def strip_tags(value: str) -> str:
     return html_lib.unescape(re.sub(r"<[^>]*>", "", value)).strip()
 
@@ -105,6 +129,7 @@ class wikipedia_client:
             transport=transport,
         )
         self._state_lock = threading.Lock()
+        self._in_flight = threading.BoundedSemaphore(max_concurrent_requests)
         self._blocked_until = 0.0
         self.last_success_at: float | None = None
         self.last_failure_at: float | None = None
@@ -163,7 +188,8 @@ class wikipedia_client:
             status: int | None = None
             retry_after: str | None = None
             try:
-                response = self._http.get(path, params=params)
+                with self._in_flight:
+                    response = self._http.get(path, params=params)
             except httpx.HTTPError as error:
                 detail = error.__class__.__name__
             else:
@@ -176,8 +202,9 @@ class wikipedia_client:
                     self._mark(True)
                     return response
             attempt += 1
+            retry_after_s = parse_retry_after(retry_after)
             if status == 429:
-                seconds = float(retry_after) if retry_after and retry_after.isdigit() else 10.0
+                seconds = retry_after_s if retry_after_s is not None else 10.0
                 self._block(seconds)
                 self._mark(True)  # reachable, just throttled
                 logger.warning("wikipedia_rate_limited", extra={"retry_after_s": seconds, "path": path})
@@ -187,7 +214,10 @@ class wikipedia_client:
             if attempt > self._max_retries:
                 self._mark(False)
                 raise wikipedia_unavailable_error(f"Wikipedia unreachable after {attempt} attempts (status={status} {detail})")
-            delay = min(float(retry_after) if retry_after and retry_after.isdigit() else 0.5 * 2 ** (attempt - 1), max_backoff_s)
+            if retry_after_s is not None and retry_after_s > max_backoff_s:
+                # longer than this loop backs off: close the gate for every caller so the server's wish is honoured
+                self._block(retry_after_s)
+            delay = min(retry_after_s if retry_after_s is not None else 0.5 * 2 ** (attempt - 1), max_backoff_s)
             if budget is not None and budget.seconds_left < delay:
                 raise budget_exhausted_error("time budget exhausted while backing off")
             logger.warning("wikipedia_retry", extra={"status": status, "attempt": attempt, "delay_s": delay, "path": path})
@@ -346,16 +376,25 @@ class wikipedia_client:
         return aliases
 
     def probe(self) -> bool:
-        """Cheap reachability check on an edge-cached endpoint (does not use the uncached-request allowance)."""
+        """Cheap reachability check on an edge-cached endpoint (does not use the uncached-request allowance).
+        It obeys the same etiquette as every other request: no request while a Retry-After block is active (being
+        throttled still means reachable), at most max_concurrent_requests in flight, and a 429 extends the block."""
+        if self.rate_limited_for_s > 0:
+            return True
         try:
-            response = self._http.get("/w/rest.php/v1/page/Main_Page/bare")
+            with self._in_flight:
+                response = self._http.get("/w/rest.php/v1/page/Main_Page/bare")
         except httpx.HTTPError:
             self._mark(False)
             return False
+        if response.status_code == 429:
+            retry_after_s = parse_retry_after(response.headers.get("Retry-After"))
+            self._block(retry_after_s if retry_after_s is not None else 10.0)
+            self._mark(True)
+            return True
         ok = response.status_code < 500
         self._mark(ok)
         return ok
-
 
 def _title_from_location(location: str) -> str | None:
     """'/w/rest.php/v1/page/United_Kingdom/html?redirect=no' -> 'United Kingdom'."""

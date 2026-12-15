@@ -371,6 +371,66 @@
     }
   },
   {
+    "medal_id": "achievement_theme_explorer",
+    "label_en": "Theme explorer",
+    "label_es": "Explorador de temas",
+    "kind": "achievement",
+    "file": "/medals/achievement_theme_explorer.svg",
+    "achievement_id": "theme_explorer",
+    "tier": "silver",
+    "icon": "compass",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_theme_explorer_bronze.svg",
+      "silver": "/medals/achievement_theme_explorer_silver.svg",
+      "gold": "/medals/achievement_theme_explorer_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_full_house",
+    "label_en": "Full house",
+    "label_es": "Pleno temático",
+    "kind": "achievement",
+    "file": "/medals/achievement_full_house.svg",
+    "achievement_id": "full_house",
+    "tier": "gold",
+    "icon": "dice_five",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_full_house_bronze.svg",
+      "silver": "/medals/achievement_full_house_silver.svg",
+      "gold": "/medals/achievement_full_house_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_player_one",
+    "label_en": "Player one",
+    "label_es": "Jugador uno",
+    "kind": "achievement",
+    "file": "/medals/achievement_player_one.svg",
+    "achievement_id": "player_one",
+    "tier": "bronze",
+    "icon": "gamepad",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_player_one_bronze.svg",
+      "silver": "/medals/achievement_player_one_silver.svg",
+      "gold": "/medals/achievement_player_one_gold.svg"
+    }
+  },
+  {
+    "medal_id": "achievement_pop_quiz",
+    "label_en": "Pop quiz",
+    "label_es": "Examen sorpresa",
+    "kind": "achievement",
+    "file": "/medals/achievement_pop_quiz.svg",
+    "achievement_id": "pop_quiz",
+    "tier": "bronze",
+    "icon": "question_bubble",
+    "files_by_tier": {
+      "bronze": "/medals/achievement_pop_quiz_bronze.svg",
+      "silver": "/medals/achievement_pop_quiz_silver.svg",
+      "gold": "/medals/achievement_pop_quiz_gold.svg"
+    }
+  },
+  {
     "medal_id": "achievement_bronze",
     "label_en": "Bronze achievement",
     "label_es": "Logro de bronce",

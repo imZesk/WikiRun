@@ -55,10 +55,10 @@ export function LocationFields({ country_code, region_code, on_country_change, o
                 </span>
               </ComboboxItem>
             ))}
-            <ComboboxEmpty>No country matches.</ComboboxEmpty>
+            <ComboboxEmpty>No country matches</ComboboxEmpty>
           </ComboboxContent>
         </Combobox>
-        {errors.country_code ? <FieldError>{errors.country_code}</FieldError> : <FieldHint>Shown as a flag medal on your profile.</FieldHint>}
+        {errors.country_code ? <FieldError>{errors.country_code}</FieldError> : <FieldHint>Shown as a flag medal on your profile</FieldHint>}
       </Field>
       {region_required(country_code) ? (
         <Field hasError={Boolean(errors.region_code)} disabled={disabled}>

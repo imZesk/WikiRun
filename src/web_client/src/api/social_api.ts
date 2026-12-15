@@ -19,6 +19,7 @@ import type {
   region_option,
   streak_leader,
   today_finisher,
+  today_finishers_response,
   wins_leader,
   xp_leader,
 } from './social_types';
@@ -127,7 +128,8 @@ export const social_api = {
   get_streak_leaders: async () => flat_list<streak_leader>(await request('GET', '/leaderboards/streaks')),
   get_xp_leaders: async () => flat_list<xp_leader>(await request('GET', '/leaderboards/xp'), 'xp'),
   get_wins_leaders: async () => flat_list<wins_leader>(await request('GET', '/leaderboards/wins'), 'wins'),
-  get_today_finishers: async () => flat_list<today_finisher>(await request('GET', '/leaderboards/today_finishers')),
+  get_today_finishers: async (theme?: string): Promise<today_finishers_response> =>
+    flat_list<today_finisher>(await request('GET', `/leaderboards/today_finishers${query_string({ theme })}`)),
 
   get_countries: async () => normalise_list<country_option>(await request('GET', '/geo/countries'), 'countries').items,
   get_regions: async (country_code = 'ES') =>

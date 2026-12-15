@@ -12,8 +12,20 @@ from starlette.concurrency import run_in_threadpool
 
 from app.challenge.challenge_generator import challenge_generator, no_challenge_error
 from app.hints.hint_service import grounding_builder, hint_service
-from app.importer.candidate_store import candidate_count
+from sqlalchemy import func, select
+
+from app.challenge.themes import in_theme, themes
+from app.db import session_scope
+from app.importer.candidate_store import active_candidates, candidate_count
+from app.models import verified_pair_model
+from app.arena.arena_service import arena_error, arena_service, bot_mover
 from app.schemas import (
+    arena_bot_move_request,
+    arena_bot_move_response,
+    arena_pair_request,
+    arena_pair_response,
+    arena_proximity_request,
+    arena_proximity_response,
     article_response,
     error_response,
     generate_challenge_request,
@@ -23,6 +35,8 @@ from app.schemas import (
     hint_response,
     import_response,
     summary_response,
+    theme_item,
+    themes_response,
     validate_link_request,
     validate_link_response,
 )
@@ -122,7 +136,7 @@ def validate_link(request: Request, body: validate_link_request) -> validate_lin
 def generate_challenge(request: Request, body: generate_challenge_request) -> generate_challenge_response:
     generator: challenge_generator = request.app.state.generator
     try:
-        result = _call(generator.generate, body.seed, body.min_hops, body.max_hops)
+        result = _call(generator.generate, body.seed, body.min_hops, body.max_hops, None, body.theme, body.allow_live)
     except no_challenge_error as error:
         raise HTTPException(503, str(error)) from error
     return generate_challenge_response(
@@ -131,7 +145,29 @@ def generate_challenge(request: Request, body: generate_challenge_request) -> ge
         shortest_hops=result.shortest_hops,
         shortest_path=result.shortest_path,
         source=result.source,
+        theme=result.theme,
     )
+
+
+@internal_router.get("/themes", response_model=themes_response, summary="Theme catalog with pool and verified-pair sizes")
+def list_themes() -> themes_response:
+    _snapshot_id, rows = active_candidates()
+    with session_scope() as session:
+        pair_counts = dict(
+            session.execute(select(verified_pair_model.theme, func.count()).group_by(verified_pair_model.theme)).all()
+        )
+    items = [
+        theme_item(
+            theme=item.theme,
+            label=item.label,
+            description=item.description,
+            categories=sorted(item.categories),
+            candidate_count=sum(1 for row in rows if in_theme(item.theme, row["category"])),
+            verified_pair_count=int(pair_counts.get(item.theme, 0)),
+        )
+        for item in themes
+    ]
+    return themes_response(items=items)
 
 
 @internal_router.post("/hint", response_model=hint_response, summary="Spoiler-light hint (LLM with heuristic fallback)")
@@ -160,3 +196,53 @@ def start_import() -> import_response:
 
     threading.Thread(target=worker, name="manual_import", daemon=True).start()
     return import_response(status="started")
+
+
+# ---------------------------------------------------------------- arena (1v1 ranked)
+
+
+def _arena(request: Request) -> arena_service:
+    return request.app.state.arena
+
+
+@internal_router.post("/arena/pair", response_model=arena_pair_response, summary="Random verified pair for an arena match")
+def arena_pair(request: Request, body: arena_pair_request) -> arena_pair_response:
+    arena = _arena(request)
+    try:
+        pair = arena.pick_pair(body.theme)
+    except arena_error as error:
+        raise HTTPException(503, str(error)) from error
+    if body.warm:
+        def warm() -> None:
+            try:
+                arena.target_backlinks(pair.target_title, body.utc_date)
+            except Exception as error:  # best effort: proximity retries on demand
+                logger.warning("arena_warm_failed", extra={"target": pair.target_title, "error": str(error)[:200]})
+
+        threading.Thread(target=warm, name="arena_warm", daemon=True).start()
+    return arena_pair_response(
+        start_title=pair.start_title, target_title=pair.target_title, shortest_hops=pair.shortest_hops,
+        shortest_path=pair.shortest_path, theme=pair.theme,
+    )
+
+
+@internal_router.post(
+    "/arena/proximity", response_model=arena_proximity_response, summary="far / two_clicks / one_click / arrived"
+)
+def arena_proximity(request: Request, body: arena_proximity_request) -> arena_proximity_response:
+    proximity = _call(_arena(request).proximity, body.title, body.target, body.utc_date)
+    return arena_proximity_response(proximity=proximity)
+
+
+@internal_router.post("/arena/bot_move", response_model=arena_bot_move_response, summary="WikiBot's next link (LLM + fallback)")
+async def arena_bot_move(request: Request, body: arena_bot_move_request) -> arena_bot_move_response:
+    context = await run_in_threadpool(
+        _call, _arena(request).bot_context, body.current_title, body.target_title, body.target_description, body.visited,
+        body.utc_date,
+    )
+    mover: bot_mover = request.app.state.bot_mover
+    try:
+        result = await mover.move(context, body.skill)
+    except arena_error as error:
+        raise HTTPException(409, str(error)) from error
+    return arena_bot_move_response(choice=result.choice, reason=result.reason, source=result.source)

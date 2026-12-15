@@ -30,10 +30,10 @@ export function StreakDisplay({ current, last_daily_date, longest, size = 'md', 
   const icon_size = size === 'lg' ? 'size-8' : size === 'sm' ? 'size-4' : 'size-5';
   const title =
     state === 'none'
-      ? 'No active streak. Finish today’s daily to start one.'
+      ? 'No active streak. Finish any of today’s dailies to start one.'
       : state === 'at_risk'
-        ? `${streak_label(live)} streak. Finish today’s daily (UTC) to keep it.`
-        : `${streak_label(live)} streak. Today’s daily is done.`;
+        ? `${streak_label(live)} streak. Finish any of today’s dailies (UTC) to keep it.`
+        : `${streak_label(live)} streak. Safe for today.`;
   return (
     <span
       className={cn('inline-flex items-center gap-1.5 font-semibold tabular-nums', text_size, className)}

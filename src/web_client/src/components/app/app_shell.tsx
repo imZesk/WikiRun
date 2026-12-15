@@ -6,6 +6,7 @@ import {
   ListChecks,
   Medal,
   Play,
+  ShieldStar,
   Shuffle,
   SignIn,
   SignOut,
@@ -71,7 +72,7 @@ function NavGroup({ label, entries }: { label?: string; entries: nav_entry[] }) 
             <Link to={entry.to}>
               {entry.icon}
               {entry.label}
-              {entry.count ? <SidebarItemCount variant="pill" tone="brand" srLabel="to claim">{entry.count}</SidebarItemCount> : null}
+              {entry.count ? <SidebarItemCount variant="pill" tone="brand" srLabel="to claim" className="rounded-xs">{entry.count}</SidebarItemCount> : null}
             </Link>
           </SidebarItem>
         );
@@ -91,6 +92,7 @@ function SiteSidebar() {
     { to: '/', label: 'Home', icon: <House /> },
     { to: '/play/daily', label: 'Daily race', icon: <Play />, match: (path) => path === '/play/daily' },
     { to: '/play/practice', label: 'Practice', icon: <Shuffle />, match: (path) => path === '/play/practice' },
+    { to: '/arena', label: 'Ranked', icon: <ShieldStar />, match: (path) => path.startsWith('/arena') },
   ];
   const community: nav_entry[] = [
     { to: '/leaderboards', label: 'Leaderboards', icon: <Trophy /> },
@@ -108,7 +110,7 @@ function SiteSidebar() {
 
   const log_out = (): void => {
     clear_session();
-    toast('You are logged out.');
+    toast('You are logged out');
     navigate('/');
   };
 
@@ -166,6 +168,9 @@ const titles: [RegExp, string][] = [
   [/^\/play\/practice/, 'Practice race'],
   [/^\/play\//, 'Race'],
   [/^\/result\//, 'Race result'],
+  [/^\/arena\/match/, 'Ranked match'],
+  [/^\/arena\/replay/, 'Match replay'],
+  [/^\/arena/, 'Ranked'],
   [/^\/leaderboards/, 'Leaderboards'],
   [/^\/players/, 'Players'],
   [/^\/u\//, 'Profile'],
@@ -185,7 +190,7 @@ function HeaderTools() {
       {user && profile.data ? (
         <Link
           to="/play/daily"
-          className="mr-1 hidden items-center rounded-pill px-2.5 py-1 transition-colors hover:bg-muted sm:inline-flex"
+          className="mr-1 hidden items-center rounded-sm px-2.5 py-1 transition-colors hover:bg-muted sm:inline-flex"
           aria-label="Your daily streak"
         >
           <StreakDisplay size="sm" current={profile.data.stats.current_daily_streak} last_daily_date={profile.data.stats.last_daily_date} />

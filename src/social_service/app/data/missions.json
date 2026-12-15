@@ -10,12 +10,14 @@
   {"id": "play_3_practice", "title": "Warm-up laps", "description": "Play 3 practice races.", "metric": "practice_played", "target": 3, "xp": 40},
   {"id": "visit_country", "title": "Tourist", "description": "Visit an article about a country during a race.", "metric": "visited_country", "target": 1, "xp": 30},
   {"id": "follow_player", "title": "Make a friend", "description": "Follow a new player.", "metric": "followed", "target": 1, "xp": 30},
-  {"id": "clicks_25", "title": "Explorer", "description": "Click 25 links across your races today.", "metric": "clicks", "target": 25, "xp": 40}
+  {"id": "clicks_25", "title": "Explorer", "description": "Click 25 links across your races today.", "metric": "clicks", "target": 25, "xp": 40},
+  {"id": "two_themes", "title": "Double feature", "description": "Finish 2 different themed dailies today.", "metric": "daily_completed", "target": 2, "xp": 60}
  ],
  "weekly": [
-  {"id": "weekly_daily_5", "title": "Five-day week", "description": "Complete the daily on 5 different days this week.", "metric": "daily_completed", "target": 5, "xp": 200},
+  {"id": "weekly_daily_5", "title": "Five-day week", "description": "Complete the daily on 5 different days this week.", "metric": "daily_day_completed", "target": 5, "xp": 200},
   {"id": "weekly_win_7", "title": "Seven wins", "description": "Win 7 races (daily or practice) this week.", "metric": "wins", "target": 7, "xp": 200},
   {"id": "weekly_practice_10", "title": "Training block", "description": "Play 10 practice races this week.", "metric": "practice_played", "target": 10, "xp": 150},
-  {"id": "weekly_follow_3", "title": "Networking", "description": "Follow 3 new players this week.", "metric": "followed", "target": 3, "xp": 120}
+  {"id": "weekly_follow_3", "title": "Networking", "description": "Follow 3 new players this week.", "metric": "followed", "target": 3, "xp": 120},
+  {"id": "weekly_arena_5", "title": "Ranked regular", "description": "Play 5 ranked matches this week.", "metric": "arena_played", "target": 5, "xp": 150}
  ]
 }

@@ -2,6 +2,8 @@ import { BadGatewayException, Inject, Injectable, Logger, NotFoundException, Ser
 import { APP_CONFIG, type app_config } from '../config/app_config.js';
 import { normalize_title, title_path_segment } from '../common/wiki_title.js';
 import type {
+  arena_bot_move,
+  arena_pair,
   generated_challenge,
   hint_result,
   knowledge_article,
@@ -144,11 +146,37 @@ export class knowledge_client {
     });
   }
 
-  generate_challenge(seed: string, min_hops: number, max_hops: number): Promise<generated_challenge> {
+  // allow_live=false: pick from the theme's verified pairs only (fast fallback, no Wikipedia traffic).
+  generate_challenge(seed: string, min_hops: number, max_hops: number, theme = 'general', allow_live = true): Promise<generated_challenge> {
     return this.request<generated_challenge>('POST', '/internal/generate_challenge', {
-      body: { seed, min_hops, max_hops },
-      timeout_ms: this.generate_timeout_ms,
+      body: { seed, min_hops, max_hops, theme, allow_live },
+      timeout_ms: allow_live ? this.generate_timeout_ms : this.article_timeout_ms,
     });
+  }
+
+  // ---------------------------------------------------------------- arena
+  /** Random verified pair (theme null = any); knowledge_service warms the target's backlinks for proximity. */
+  arena_pair(theme: string | null, utc_date: string): Promise<arena_pair> {
+    return this.request<arena_pair>('POST', '/internal/arena/pair', { body: { theme, utc_date, warm: true }, retries: 1 });
+  }
+
+  async arena_proximity(title: string, target: string, utc_date: string): Promise<'far' | 'two_clicks' | 'one_click' | 'arrived'> {
+    const result = await this.request<{ proximity: 'far' | 'two_clicks' | 'one_click' | 'arrived' }>('POST', '/internal/arena/proximity', {
+      body: { title, target, utc_date },
+      timeout_ms: this.article_timeout_ms,
+    });
+    return result.proximity;
+  }
+
+  arena_bot_move(input: {
+    current_title: string;
+    target_title: string;
+    target_description: string | null;
+    visited: string[];
+    skill: number;
+    utc_date: string;
+  }): Promise<arena_bot_move> {
+    return this.request<arena_bot_move>('POST', '/internal/arena/bot_move', { body: input, timeout_ms: this.article_timeout_ms + 10000 });
   }
 
   hint(current_title: string, target_title: string, route_titles: string[], utc_date: string): Promise<hint_result> {

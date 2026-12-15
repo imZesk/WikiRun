@@ -58,8 +58,45 @@ class attempt_finished_payload(BaseModel):
     route_titles: list[str] = Field(default_factory=list, max_length=2000)
     finished_at: datetime
     shortest_hops: int | None = Field(default=None, ge=0)
+    # themed dailies: missing (events written before themes existed) or unknown = general
+    theme: str | None = Field(default="general", max_length=64)
+
+    @field_validator("theme")
+    @classmethod
+    def _check_theme(cls, value: str | None) -> str:
+        from app.catalogs import get_catalogs
+
+        return get_catalogs().theme_or_default(value)
 
     @field_validator("attempt_id", "user_id")
+    @classmethod
+    def _check_ids(cls, value: str) -> str:
+        return _uuid_text(value)
+
+
+class arena_match_finished_payload(BaseModel):
+    """One ranked (arena) match result for one human player. Unknown fields are ignored, optional ones tolerated."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    match_id: str
+    user_id: str
+    nickname: str | None = Field(default=None, max_length=20)
+    opponent_kind: Literal["human", "bot"] = "human"
+    opponent_user_id: str | None = None
+    opponent_nickname: str | None = Field(default=None, max_length=64)
+    result: Literal["win", "loss", "draw"]
+    reason: str | None = Field(default=None, max_length=32)
+    delta: int = 0
+    display_before: int | None = None
+    display_after: int | None = None
+    rank_id: str | None = Field(default=None, max_length=32)
+    rank_before_id: str | None = Field(default=None, max_length=32)
+    placement_left: int | None = None
+    clicks: int = Field(default=0, ge=0)
+    finished_at: datetime | None = None
+
+    @field_validator("match_id", "user_id")
     @classmethod
     def _check_ids(cls, value: str) -> str:
         return _uuid_text(value)

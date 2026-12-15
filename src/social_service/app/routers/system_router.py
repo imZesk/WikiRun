@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -19,8 +20,10 @@ from app.domain.progression import find_profile
 from app.models import processed_event, profile
 from app.schemas import event_envelope, verified_patch
 from app.uploads import safe_media_path
+from app.views import media_url
 
 logger = logging.getLogger("social_service.events")
+max_card_ids = 100
 system_router = APIRouter(prefix="/internal", tags=["system"])
 
 media_headers = {
@@ -45,6 +48,27 @@ def receive_event(envelope: event_envelope, session: Session = Depends(get_sessi
         raise HTTPException(status_code=422, detail=f"invalid {envelope.event_type} payload: {error.errors()[0]['msg']}") from None
     logger.info("event_processed", extra={"event_id": envelope.event_id, "event_type": envelope.event_type, "outcome": result["status"]})
     return result
+
+
+@system_router.get("/players/cards")
+def player_cards(user_ids: str = Query(default=""), session: Session = Depends(get_session, scope="function")) -> dict:
+    """Service-to-service (game_service arena cards; X-Internal-Token like every /internal route, not exposed by the
+    gateway). Comma-separated user ids, at most 100; malformed ids and unknown users are skipped."""
+    raw = [part.strip() for part in user_ids.split(",") if part.strip()]
+    if len(raw) > max_card_ids:
+        raise HTTPException(status_code=422, detail=f"user_ids accepts at most {max_card_ids} ids")
+    ids: list[str] = []
+    for part in raw:
+        try:
+            ids.append(str(uuid.UUID(part)))
+        except ValueError:
+            continue
+    rows = list(session.scalars(select(profile).where(profile.user_id.in_(set(ids))))) if ids else []
+    by_id = {row.user_id: row for row in rows}
+    return {"items": [
+        {"user_id": row.user_id, "nickname": row.nickname, "display_name": row.display_name or row.nickname,
+         "avatar_url": media_url(row.avatar_file), "accent_color": row.accent_color, "country_code": row.country_code}
+        for row in (by_id[user_id] for user_id in dict.fromkeys(ids) if user_id in by_id)]}
 
 
 @system_router.get("/achievements")

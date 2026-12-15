@@ -17,6 +17,7 @@ import type { attempts_store, attempts_tx } from './attempts_store.js';
 import { attempts_service } from './attempts_service.js';
 import type { move_entity } from './move_entity.js';
 import type { outbox_dispatcher } from '../outbox/outbox_dispatcher.js';
+import type { duel_hooks } from './duel_hooks.js';
 import type { attempt_finished_payload, new_outbox_event } from '../outbox/outbox_events.js';
 
 // ---------------------------------------------------------------- fakes
@@ -167,11 +168,12 @@ class fake_clock {
 const USER = { user_id: '11111111-1111-4111-8111-111111111111', nickname: 'marco' };
 const OTHER = { user_id: '22222222-2222-4222-8222-222222222222', nickname: 'other' };
 
-function make_challenge(mode: 'daily' | 'practice', id: string): challenge_entity {
+function make_challenge(mode: 'daily' | 'practice', id: string, theme = 'general'): challenge_entity {
   return {
     challenge_id: id,
     utc_date: mode === 'daily' ? '2026-12-01' : null,
     mode,
+    theme,
     wiki_lang: 'en',
     start_title: 'Minecraft',
     target_title: 'Japan',
@@ -187,16 +189,26 @@ function setup() {
   const store = new fake_store();
   const knowledge = new fake_knowledge();
   const time = new fake_clock();
-  const daily = make_challenge('daily', 'c_daily');
+  const dailies = new Map<string, challenge_entity>();
   const outbox = { nudges: 0, nudge() { this.nudges += 1; } };
+  const hooks = {
+    moves: [] as attempt_entity[],
+    abandons: [] as attempt_entity[],
+    async after_move(a: attempt_entity) { if (a.mode === 'duel') this.moves.push(a); },
+    async after_abandon(a: attempt_entity) { if (a.mode === 'duel') this.abandons.push(a); },
+  };
   let practice_counter = 0;
+  const practice_themes: string[] = [];
   const challenges = {
-    get_or_create_daily: async () => {
+    get_or_create_daily: async (_now: Date, theme = 'general') => {
+      const daily = dailies.get(theme) ?? make_challenge('daily', theme === 'general' ? 'c_daily' : `c_daily_${theme}`, theme);
+      dailies.set(theme, daily);
       store.challenges.set(daily.challenge_id, daily);
       return daily;
     },
-    create_practice: async () => {
-      const c = make_challenge('practice', `c_practice_${++practice_counter}`);
+    create_practice: async (theme = 'general') => {
+      practice_themes.push(theme);
+      const c = make_challenge('practice', `c_practice_${++practice_counter}`, theme);
       store.challenges.set(c.challenge_id, c);
       return c;
     },
@@ -207,8 +219,9 @@ function setup() {
     challenges as unknown as challenges_service,
     time as unknown as clock,
     outbox as unknown as outbox_dispatcher,
+    hooks as unknown as duel_hooks,
   );
-  return { service, store, knowledge, time, outbox };
+  return { service, store, knowledge, time, outbox, practice_themes, hooks };
 }
 
 const rid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -238,6 +251,24 @@ describe('attempts_service (v2)', () => {
       await service.create_attempt(USER, 'daily');
       await expect(service.create_attempt(USER, 'daily')).rejects.toBeInstanceOf(ConflictException);
       await expect(service.create_attempt(OTHER, 'daily')).resolves.toBeDefined();
+    });
+
+    it('allows one ranked daily per theme: another theme the same day is fine, the same theme again is 409', async () => {
+      const { service } = setup();
+      const general = await service.create_attempt(USER, 'daily');
+      const games = await service.create_attempt(USER, 'daily', 'video_games');
+      expect(general).toMatchObject({ theme: 'general', theme_label: 'General' });
+      expect(games).toMatchObject({ theme: 'video_games', theme_label: 'Video games' });
+      expect(games.challenge.challenge_id).not.toBe(general.challenge.challenge_id);
+      await expect(service.create_attempt(USER, 'daily', 'video_games')).rejects.toThrow(/Video games/);
+      await expect(service.create_attempt(USER, 'daily', 'pop_culture')).resolves.toMatchObject({ theme: 'pop_culture' });
+    });
+
+    it('passes the theme to practice races (unranked)', async () => {
+      const { service, practice_themes } = setup();
+      const state = await service.create_attempt(USER, 'practice', 'science_nature');
+      expect(state).toMatchObject({ mode: 'practice', theme: 'science_nature', theme_label: 'Science & nature' });
+      expect(practice_themes).toEqual(['science_nature']);
     });
 
     it('allows unlimited practice attempts', async () => {
@@ -526,9 +557,20 @@ describe('attempts_service (v2)', () => {
         route_titles: ['Minecraft', 'Mojang Studios', 'Sweden', 'Japan'],
         finished_at: '2026-12-01T10:00:20.000Z',
         shortest_hops: 3,
+        theme: 'general',
+        theme_label: 'General',
       });
       expect(event.occurred_at.toISOString()).toBe('2026-12-01T10:00:20.000Z');
       expect(outbox.nudges).toBeGreaterThan(0);
+    });
+
+    it('carries the theme of a themed daily', async () => {
+      const { service, store } = setup();
+      const s0 = await service.create_attempt(USER, 'daily', 'pop_culture');
+      await service.abandon(USER, s0.attempt_id);
+      expect(payload_of(store.outbox[0])).toMatchObject({ mode: 'daily', status: 'abandoned', theme: 'pop_culture', theme_label: 'Pop culture' });
+      const result = await service.get_result(USER, s0.attempt_id);
+      expect(result).toMatchObject({ theme: 'pop_culture', theme_label: 'Pop culture' });
     });
 
     it('a replayed winning move does not emit twice', async () => {
@@ -600,6 +642,59 @@ describe('attempts_service (v2)', () => {
       await service.submit_move(USER, s0.attempt_id, move('Sweden', 1, 0));
       await service.submit_move(USER, s0.attempt_id, move('Nippon', 2, 1));
       expect(payload_of(store.outbox[0])).toMatchObject({ status: 'won', hints_used: 2, mode: 'practice' });
+    });
+  });
+
+  describe('duel attempts (arena)', () => {
+    // arena_service inserts duel attempts directly; started_at is the match's starts_at (after a 5 s countdown)
+    function add_duel(store: fake_store, time: fake_clock, starts_in_ms = 5000): string {
+      const challenge = { ...make_challenge('practice', 'c_duel'), mode: 'duel' as const };
+      store.challenges.set(challenge.challenge_id, challenge);
+      const attempt_id = '33333333-3333-4333-8333-333333333333';
+      store.attempts.set(attempt_id, {
+        attempt_id, user_id: USER.user_id, challenge_id: 'c_duel', mode: 'duel', current_title: 'Minecraft', status: 'active',
+        started_at: new Date(time.now().getTime() + starts_in_ms), finished_at: null, elapsed_ms: null, hops: 0, score: null, version: 0, hints_used: 0,
+      });
+      return attempt_id;
+    }
+
+    it('rejects moves during the countdown (409) and accepts them once the match is live', async () => {
+      const { service, store, time, hooks } = setup();
+      const id = add_duel(store, time);
+      await expect(service.submit_move(USER, id, move('Sweden', 1, 0))).rejects.toBeInstanceOf(ConflictException);
+      time.advance(5000);
+      const state = await service.submit_move(USER, id, move('Sweden', 2, 0));
+      expect(state).toMatchObject({ mode: 'duel', hops: 1 });
+      expect(hooks.moves.map((a) => a.hops)).toEqual([1]);
+    });
+
+    it('never writes attempt_finished for a duel (win, abandon, expiry) and tells the arena', async () => {
+      const { service, store, time, hooks } = setup();
+      const id = add_duel(store, time, 0);
+      await service.submit_move(USER, id, move('Sweden', 1, 0));
+      const won = await service.submit_move(USER, id, move('Nippon', 2, 1));
+      expect(won.status).toBe('won');
+      expect(hooks.moves.at(-1)?.status).toBe('won');
+      expect(store.outbox).toHaveLength(0);
+
+      store.attempts.delete(id);
+      const id2 = add_duel(store, time, 0);
+      await service.abandon(USER, id2);
+      expect(hooks.abandons).toHaveLength(1);
+      expect(store.outbox).toHaveLength(0);
+
+      store.attempts.delete(id2);
+      const id3 = add_duel(store, time, 0);
+      time.advance(301_000);
+      await expect(service.submit_move(USER, id3, move('Sweden', 9, 0))).rejects.toBeInstanceOf(GoneException);
+      expect(store.outbox).toHaveLength(0);
+    });
+
+    it('rejects hints for duel attempts (403)', async () => {
+      const { service, store, time, knowledge } = setup();
+      const id = add_duel(store, time, 0);
+      await expect(service.get_hint(USER, id)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(knowledge.hint_calls).toHaveLength(0);
     });
   });
 });

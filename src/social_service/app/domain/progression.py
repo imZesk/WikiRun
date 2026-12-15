@@ -153,7 +153,17 @@ def social_counts(session: Session, user_id: str) -> tuple[int, int]:
     return followers, following
 
 
-def metric_value(definition: achievement_def, stats: user_stats, owner: profile, social: tuple[int, int], flags: dict[str, bool]) -> int:
+def theme_progress(session: Session, user_id: str) -> dict[str, int]:
+    """Themed-daily counters used by achievements: distinct themes ever completed, most themes completed on one UTC day."""
+    from app.models import daily_completion
+
+    distinct = session.scalar(select(func.count(func.distinct(daily_completion.theme))).where(daily_completion.user_id == user_id)) or 0
+    per_day = select(func.count().label("themes")).where(daily_completion.user_id == user_id).group_by(daily_completion.utc_date).subquery()
+    same_day = session.scalar(select(func.max(per_day.c.themes))) or 0
+    return {"themes_completed": int(distinct), "themes_same_day": int(same_day)}
+
+
+def metric_value(definition: achievement_def, stats: user_stats, owner: profile, social: tuple[int, int], flags: dict) -> int:
     kind, _, name = definition.metric.partition(":")
     if kind == "stat":
         if name == "wins":
@@ -165,6 +175,8 @@ def metric_value(definition: achievement_def, stats: user_stats, owner: profile,
         return int(bool(owner.avatar_file and owner.banner_file and (owner.bio or "").strip()))
     if kind == "event":
         return int(bool(flags.get(name)))
+    if kind == "count":
+        return int(flags.get(name) or 0)
     return 0
 
 
@@ -181,11 +193,14 @@ def evaluate_achievements(
     assert owner is not None
     already = unlocked_ids(session, stats.user_id)
     social = social_counts(session, stats.user_id)
+    flags = dict(flags or {})
+    if any(d.metric.startswith("count:") and d.id not in already for d in catalogs.achievements):
+        flags.update(theme_progress(session, stats.user_id))
     unlocked: list[str] = []
     for definition in catalogs.achievements:
         if definition.id in already:
             continue
-        if metric_value(definition, stats, owner, social, flags or {}) < definition.target:
+        if metric_value(definition, stats, owner, social, flags) < definition.target:
             continue
         session.add(user_achievement(user_id=stats.user_id, achievement_id=definition.id, unlocked_at=at, progress=definition.target))
         session.flush()
@@ -224,3 +239,73 @@ def advance_missions(session: Session, user_id: str, signals: dict[str, int], da
         elif log is not None:
             log.missions_progressed.append(entry)
     session.flush()
+
+
+def settle_expired_missions(session: Session, user_id: str, today: date, at: datetime) -> int:
+    """Credit missions completed but never claimed whose period is over (yesterday's dailies, last week's weekly).
+
+    Claiming is only possible for the current period, so without this the XP of a mission completed late in the UTC
+    day (or completed by yesterday's daily finished after midnight) would be lost at the reset. Returns the XP granted.
+    The current period's missions are left alone: they still wait for the player's claim."""
+    from app.clock import week_key
+
+    current = {today.isoformat(), week_key(today)}
+    rows = session.scalars(select(user_mission_progress).where(
+        user_mission_progress.user_id == user_id,
+        user_mission_progress.completed_at.is_not(None),
+        user_mission_progress.claimed_at.is_(None),
+    ).with_for_update()).all()
+    expired = [row for row in rows if row.period_key not in current]
+    if not expired:
+        return 0
+    catalogs = get_catalogs()
+    stats = lock_stats(session, user_id)
+    granted = 0
+    for row in expired:
+        row.claimed_at = at
+        mission = catalogs.mission_by_id.get(row.mission_id)
+        if mission is not None:
+            grant_xp(session, stats, mission.xp, f"mission:{mission.id}", at, None)
+            granted += mission.xp
+    session.flush()
+    return granted
+
+
+def settle_all_expired_missions(session: Session, today: date, at: datetime) -> int:
+    """Start-up sweep of settle_expired_missions for every player who has such missions."""
+    from app.clock import week_key
+
+    users = session.scalars(select(user_mission_progress.user_id).where(
+        user_mission_progress.completed_at.is_not(None),
+        user_mission_progress.claimed_at.is_(None),
+        user_mission_progress.period_key.not_in([today.isoformat(), week_key(today)]),
+    ).distinct()).all()
+    return sum(settle_expired_missions(session, user_id, today, at) for user_id in users)
+
+
+practice_recount_marker = "migration_practice_played_v1"
+
+
+def recount_practice_played(session: Session) -> int | None:
+    """One-time data fix: practice_played used to count abandoned practice races too. Recounted from race_result
+    (every processed attempt is stored there) and only ever lowered; a processed_event marker makes it run once.
+    Returns the number of corrected players, or None when it already ran."""
+    from app.models import processed_event, race_result
+
+    if session.get(processed_event, practice_recount_marker) is not None:
+        return None
+    finished = dict(session.execute(
+        select(race_result.user_id, func.count())
+        .where(race_result.mode == "practice", race_result.status != "abandoned")
+        .group_by(race_result.user_id)
+    ).all())
+    changed = 0
+    for stats in session.scalars(select(user_stats).with_for_update()).all():
+        corrected = min(stats.practice_played or 0, int(finished.get(stats.user_id, 0)))
+        if corrected != (stats.practice_played or 0):
+            stats.practice_played = corrected
+            changed += 1
+    session.add(processed_event(event_id=practice_recount_marker, event_type="migration", outcome="processed",
+                                processed_at=datetime.now(UTC)))
+    session.flush()
+    return changed

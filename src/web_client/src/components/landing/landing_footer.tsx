@@ -42,7 +42,7 @@ const columns = [
 export function LandingFooter() {
   return (
     // the footer's own gutter is 7xl; the landing reads on a 6xl column, so the edges line up with the sections
-    <Footer density="comfortable" className="bg-transparent [&>div]:max-w-6xl">
+    <Footer density="comfortable" className="border-t-0 bg-transparent [&>div]:max-w-6xl">
         <FooterTop>
           <FooterBrand>
             <BrandMark />
@@ -60,7 +60,7 @@ export function LandingFooter() {
             ))}
           </FooterColumns>
         </FooterTop>
-        <FooterBottom>
+        <FooterBottom className="border-t-0">
           <FooterCopyright className="max-w-2xl">
             WikiRun is an independent student project, not affiliated with the Wikimedia Foundation. Article text comes from Wikipedia under CC BY-SA 4.0
           </FooterCopyright>

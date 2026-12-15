@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { MedalScatter, landing_scatter } from './medal_scatter';
 import { Section, SectionContainer } from '@/components/ui/section';
 import { SectionHeader, SectionHeaderDescription, SectionHeaderHeading, SectionHeaderText } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,7 +13,7 @@ const steps = [
   {
     number: '1',
     title: 'Same race for everyone',
-    text: 'One start and one target article for the whole world, every UTC day. Practice races are unlimited.',
+    text: 'Five themed races a day, each with one start and one target for the whole world. Practice races are unlimited.',
   },
   {
     number: '2',
@@ -35,7 +36,7 @@ function FeaturedRoute() {
   const clicks = attempt.route_titles.length - 1;
   return (
     <figure className="flex flex-col gap-3">
-      <div className="text-sm font-medium text-foreground">A real route, one click at a time</div>
+      <div className="text-sm font-medium text-foreground">{name}’s route, one click at a time</div>
       <RouteTrail titles={attempt.route_titles} className="text-lg sm:text-xl" />
       <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span>
@@ -59,7 +60,8 @@ function FeaturedRoute() {
 // Adapted from Koala's feature-section-6: bare columns hung off a hairline, under a left-aligned header.
 export function HowItWorks() {
   return (
-    <Section id="how_it_works" className="scroll-mt-4 border-t border-border">
+    <Section id="how_it_works" className="relative scroll-mt-4">
+      <MedalScatter medals={landing_scatter.how} />
       <SectionContainer width="default">
         <SectionHeader align="left">
           <SectionHeaderText>
@@ -83,21 +85,21 @@ export function HowItWorks() {
           ))}
         </ol>
 
-        <div className="flex flex-col gap-10">
-          <FeaturedRoute />
+        <div className="flex flex-col gap-12">
           <figure className="flex flex-col gap-3">
-          <div className="overflow-hidden rounded-xl ring-1 ring-border">
-            <img
-              src="/images/landing/classic_view_france.webp"
-              alt="The classic race window: the Wikipedia article on France in a 2005 MonoBook layout, inside an old browser window, replaying a route from France to Pinniped"
-              width={1704}
-              height={920}
-              loading="lazy"
-              className="block h-auto w-full"
-            />
-          </div>
-            <figcaption className="text-sm text-muted-foreground">The classic window, replaying a race from France to Pinniped</figcaption>
+            <div className="overflow-hidden rounded-xl ring-1 ring-border">
+              <img
+                src="/images/landing/classic_view_france.webp"
+                alt="The classic race window: the Wikipedia article on France in a 2005 MonoBook layout, inside an old browser window, replaying a route from France to Pinniped"
+                width={1704}
+                height={920}
+                loading="lazy"
+                className="block h-auto w-full"
+              />
+            </div>
+            <figcaption className="text-sm text-muted-foreground">Inside the race window, a replay from France to Pinniped</figcaption>
           </figure>
+          <FeaturedRoute />
         </div>
       </SectionContainer>
     </Section>

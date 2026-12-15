@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
+import { MedalScatter, landing_scatter } from './medal_scatter';
 import { Fire } from 'koala-icons';
 import { Button } from '@/components/ui/button';
 import { Section, SectionContainer } from '@/components/ui/section';
 import { SectionHeader, SectionHeaderDescription, SectionHeaderHeading, SectionHeaderText } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Stat, StatLabel, StatValue } from '@/components/ui/stat';
-import { use_achievement_catalog, use_streak_leaders, use_today_finishers, use_xp_leaders } from '../../hooks/use_social';
+import { use_achievement_catalog, use_streak_leaders, use_today_all } from '../../hooks/use_social';
 import { CountryFlag, RegionFlag } from '../app/country_flag';
 import { PlayerAvatar } from '../app/player_avatar';
 import { PlayerName } from '../app/player_name';
@@ -51,34 +51,33 @@ function StreakBoard() {
   );
 }
 
-// The counted band is adapted from Koala's stats-section-1: a ruled row of figures, here all live.
+// A quiet ruled row of live figures, no boxes.
 function LiveFigures() {
-  const finishers = use_today_finishers();
+  const all = use_today_all();
   const leaders = use_streak_leaders();
-  const xp = use_xp_leaders();
   const achievements = use_achievement_catalog();
   const figures = [
-    { label: 'Finished today’s race', value: finishers.data?.items.length },
-    { label: 'Longest live streak, in days', value: leaders.data?.items[0]?.current_daily_streak },
-    { label: 'Highest level', value: xp.data?.items[0]?.level },
-    { label: 'Achievements to unlock', value: achievements.data?.length },
+    { label: 'Daily races finished today', value: all.data ? all.data.items.reduce((sum, item) => sum + (item.finishers_count ?? 0), 0) : undefined },
+    { label: 'Days in the longest live streak', value: leaders.data?.items[0]?.current_daily_streak },
+    { label: 'Medals to collect', value: achievements.data?.length },
   ].filter((figure) => typeof figure.value === 'number');
   if (!figures.length) return null;
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border lg:grid-cols-4">
+    <dl className="flex flex-wrap gap-x-16 gap-y-6 pt-8">
       {figures.map((figure) => (
-        <Stat key={figure.label} density="comfortable" className="gap-1.5 rounded-none border-0 bg-background p-6 shadow-none ring-0 sm:p-8">
-          <StatValue className="text-3xl font-semibold sm:text-4xl">{figure.value}</StatValue>
-          <StatLabel>{figure.label}</StatLabel>
-        </Stat>
+        <div key={figure.label} className="flex flex-col gap-1">
+          <dd className="font-heading text-4xl font-medium tabular-nums text-foreground">{figure.value}</dd>
+          <dt className="text-sm text-muted-foreground">{figure.label}</dt>
+        </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
 export function SocialSection() {
   return (
-    <Section id="leaderboards" className="scroll-mt-4 border-t border-border">
+    <Section id="leaderboards" className="relative scroll-mt-4">
+      <MedalScatter medals={landing_scatter.social} />
       <SectionContainer width="default">
         <div className="grid items-start gap-12 lg:grid-cols-[1fr_26rem] lg:gap-16">
           <SectionHeader align="left">

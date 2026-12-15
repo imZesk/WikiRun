@@ -46,8 +46,17 @@ def get_heatmap(nickname: str, session: Session = Depends(get_session, scope="fu
     owner = profile_or_404(session, nickname)
     today = utc_today()
     rows = session.execute(select(daily_completion.utc_date, daily_completion.status, daily_completion.score).where(
-        daily_completion.user_id == owner.user_id, daily_completion.utc_date >= today - timedelta(days=364))).all()
-    return {"nickname": owner.nickname, **heatmap_view({row[0]: (row[1], row[2]) for row in rows}, session.get(user_stats, owner.user_id), today)}
+        daily_completion.user_id == owner.user_id, daily_completion.utc_date >= today - timedelta(days=364))
+        .order_by(daily_completion.utc_date, daily_completion.score)).all()
+    # several themed dailies on one day: the day shows its best result (a win beats a timeout, then the best score)
+    best: dict = {}
+    themes_per_day: dict = {}
+    for day, status, score in rows:
+        themes_per_day[day] = themes_per_day.get(day, 0) + 1
+        current = best.get(day)
+        if current is None or (status == "won", score) >= (current[0] == "won", current[1]):
+            best[day] = (status, score)
+    return {"nickname": owner.nickname, **heatmap_view(best, session.get(user_stats, owner.user_id), today, themes_per_day)}
 
 
 def _follow_list(session: Session, owner: profile, *, followers: bool, page: int, page_size: int) -> dict:

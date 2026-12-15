@@ -27,6 +27,18 @@ export interface race_hooks {
   /** Every state change (move, resync), for the shell's window chrome. */
   on_state?: (state: attempt_state) => void;
   on_error?: (message: string) => void;
+  /** Arena duel: the shell drives the clock (server-synced) and ends the match. */
+  duel?: boolean;
+  on_duel_controls?: (controls: duel_controls) => void;
+  /** Asks the player to confirm giving up; the shell answers with its own dialog. */
+  confirm_give_up?: () => Promise<boolean>;
+}
+
+export interface duel_controls {
+  /** Re-sync the race clock from the shell's server-corrected match clock. */
+  sync_clock: (remaining_ms: number) => void;
+  /** The match is decided: stop the clock and stop following links. */
+  end_match: (result: 'win' | 'loss' | 'draw' | null) => void;
 }
 
 export async function race_view(container: HTMLElement, attempt_id: string, hooks: race_hooks): Promise<view_cleanup | void> {
@@ -68,12 +80,14 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
   });
   const hops_value = h('b', { id: 'wr_race_hops' }, String(state.hops));
   const time_value = h('b', { id: 'wr_race_time' }, format_countdown(state.remaining_ms));
-  const give_up_button = wiki_button('Give up', { id: 'wr_give_up' });
-  const hint_button = state.mode === 'practice' ? wiki_button('Hint', { id: 'wr_hint' }) : null;
+  const duel = hooks.duel === true || state.mode === 'duel';
+  // Duels: no hints, and forfeiting lives in the shell (it needs the match, not the attempt).
+  const give_up_button = duel ? null : wiki_button('Give up', { id: 'wr_give_up' });
+  const hint_button = state.mode === 'practice' && !duel ? wiki_button('Hint', { id: 'wr_hint' }) : null;
   const hint_box = h('div', { class: 'wr_hint_box', id: 'wr_hint_box', hidden: true });
   const race_portlet = portlet(
     'wr_p_race',
-    state.mode === 'daily' ? 'daily race' : 'practice race',
+    duel ? 'ranked match' : state.mode === 'daily' ? 'daily race' : 'practice race',
     h(
       'ul',
       { class: 'wr_race_facts' },
@@ -81,7 +95,9 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
       h('li', {}, 'Hops: ', hops_value),
       h('li', {}, 'Time left: ', time_value),
     ),
-    h('div', { class: 'wr_race_buttons' }, give_up_button, hint_button ? ' ' : null, hint_button),
+    duel
+      ? h('p', { class: 'wr_small' }, 'First to the target wins. No hints in ranked matches.')
+      : h('div', { class: 'wr_race_buttons' }, give_up_button, hint_button ? ' ' : null, hint_button),
     hint_box,
   );
 
@@ -105,7 +121,9 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
       ],
       footer: article
         ? {
-            last_modified: `This page shows revision ${article.revision_id} of “${article.display_title}”, pinned for every runner today (UTC).`,
+            last_modified: duel
+              ? `This page shows revision ${article.revision_id} of “${article.display_title}”, pinned for both players of this match.`
+              : `This page shows revision ${article.revision_id} of “${article.display_title}”, pinned for every runner today (UTC).`,
             attribution_title: article.title,
           }
         : {},
@@ -257,8 +275,9 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
     }
   };
 
+  let match_over = false;
   const follow_link = async (target_title: string, link_text: string): Promise<void> => {
-    if (busy || disposed) return;
+    if (busy || disposed || match_over) return;
     set_busy(true);
     clear_toasts();
     const payload = { to_title: target_title, request_id: new_request_id(), expected_version: state.version };
@@ -316,14 +335,19 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
     },
   });
 
-  give_up_button.addEventListener('click', () => {
-    if (!window.confirm('Give up this race? It will score 0 points.')) return;
-    give_up_button.disabled = true;
+  give_up_button?.addEventListener('click', async () => {
+    give_up_button!.disabled = true;
+    const confirmed = hooks.confirm_give_up ? await hooks.confirm_give_up() : window.confirm('Give up this race? It will score 0 points.');
+    if (disposed) return;
+    if (!confirmed) {
+      give_up_button!.disabled = false;
+      return;
+    }
     void api_client
       .abandon_attempt(attempt_id)
       .then((next) => apply_state(next))
       .catch((cause) => {
-        give_up_button.disabled = false;
+        give_up_button!.disabled = false;
         show_toast(error_message(cause), 'error');
       });
   });
@@ -346,8 +370,26 @@ export async function race_view(container: HTMLElement, attempt_id: string, hook
   const detach_links = attach_link_delegation(article_root, {
     on_follow: (target_title, link_text) => void follow_link(target_title, link_text),
     on_inert: () => undefined,
-    is_busy: () => busy,
+    is_busy: () => busy || match_over,
   });
+
+  if (duel) {
+    hooks.on_duel_controls?.({
+      sync_clock: (remaining_ms) => {
+        if (!disposed && !match_over) timer?.sync(remaining_ms);
+      },
+      end_match: (result) => {
+        if (disposed || match_over) return;
+        match_over = true;
+        timer?.stop();
+        clear_toasts();
+        article_root.classList.add('wr_busy');
+        const verdict = result === 'win' ? 'You won the match.' : result === 'loss' ? 'Your opponent won the match.' : result === 'draw' ? 'The match is a draw.' : 'The match is over.';
+        replace_children(race_notice, h('b', {}, verdict), h('span', {}, ' Links no longer count.'));
+        announce(verdict);
+      },
+    });
+  }
 
   const on_visibility = (): void => {
     if (document.visibilityState === 'visible') void refresh_state();

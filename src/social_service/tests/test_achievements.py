@@ -111,6 +111,9 @@ def test_achievement_catalog_has_around_twenty(client):
     assert len(items) >= 20
     assert {item["tier"] for item in items} == {"bronze", "silver", "gold"}
     assert all(item["icon_url"].startswith("/medals/") for item in items)
+    arena = {item["achievement_id"]: item["icon_url"] for item in items if item["achievement_id"].startswith("arena_")}
+    assert arena == {name: f"/medals/achievement_{name}.svg"
+                     for name in ("arena_opening_move", "arena_beat_the_machine", "arena_good_article", "arena_featured")}
 
 
 def test_level_up_in_feed_only_once_per_level(client, game: players):

@@ -18,7 +18,7 @@
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 4px 0 8px;
+  padding: 0 8px;
   background: linear-gradient(180deg, #3a80f3 0%, #1f5fd8 8%, #0d4bc9 40%, #0a46c4 88%, #08369c 100%);
   color: #fff;
   font-weight: bold;
@@ -39,28 +39,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.wr_retro_buttons {
-  display: flex;
-  gap: 2px;
-}
-
-.wr_retro_button {
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border: 1px solid #fff;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #5d93f5, #2865de);
-  color: #fff;
-  font: bold 11px/1 Tahoma, sans-serif;
-  cursor: default;
-}
-
-.wr_retro_button_close {
-  background: linear-gradient(180deg, #e98a6d, #c4421f);
 }
 
 .wr_retro_menubar {

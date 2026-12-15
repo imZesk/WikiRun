@@ -1,6 +1,7 @@
 // Typed snake_case contracts of the public WikiRun REST API (gateway, base /api): game part.
 
-export type attempt_mode = 'daily' | 'practice';
+/** 'duel' attempts belong to a ranked arena match (created by the server, never by POST /attempts). */
+export type attempt_mode = 'daily' | 'practice' | 'duel';
 export type attempt_status = 'active' | 'won' | 'lost' | 'expired' | 'abandoned';
 export type hint_source = 'llm' | 'heuristic';
 
@@ -49,14 +50,46 @@ export interface title_ref {
   display_title: string;
 }
 
+/** A themed daily ("general", "video_games", ...). Kept as a string: the server may add themes. */
+export type theme_key = string;
+
+export interface theme_item {
+  theme: theme_key;
+  label: string;
+  description: string;
+}
+
+export interface themes_response {
+  items: theme_item[];
+}
+
 export interface today_challenge {
   challenge_id: string;
   utc_date: string;
+  /** Older servers omit it: the single daily is the General one. */
+  theme?: theme_key;
+  theme_label?: string;
   start: article_summary;
   target: article_summary;
   duration_s: number;
   rules_version: number;
+  shortest_hops?: number | null;
   already_played: boolean;
+  attempt_id?: string | null;
+}
+
+/** One of today's themed dailies with the viewer's own state (anonymous: nulls). */
+export interface today_all_item extends today_challenge {
+  theme: theme_key;
+  theme_label: string;
+  my_status: attempt_status | null;
+  my_attempt_id: string | null;
+  finishers_count: number;
+}
+
+export interface today_all_response {
+  utc_date: string;
+  items: today_all_item[];
 }
 
 export interface attempt_challenge {
@@ -75,6 +108,8 @@ export interface current_article_ref {
 export interface attempt_state {
   attempt_id: string;
   mode: attempt_mode;
+  theme?: theme_key;
+  theme_label?: string;
   status: attempt_status;
   version: number;
   hops: number;
@@ -119,6 +154,8 @@ export interface attempt_result {
   /** Optional extras some backends send; the UI copes without them. */
   mode?: attempt_mode;
   utc_date?: string | null;
+  theme?: theme_key;
+  theme_label?: string;
 }
 
 export interface replay_step {
@@ -134,6 +171,8 @@ export interface replay_step {
 export interface replay {
   attempt_id: string;
   mode: attempt_mode;
+  theme?: theme_key;
+  theme_label?: string;
   status: Exclude<attempt_status, 'active'>;
   score: number;
   hops: number;
@@ -165,12 +204,17 @@ export interface leaderboard_item {
 
 export interface leaderboard_response {
   challenge_id: string;
+  utc_date?: string;
+  theme?: theme_key;
+  theme_label?: string;
   items: leaderboard_item[];
 }
 
 export interface history_item {
   attempt_id: string;
   mode: attempt_mode;
+  theme?: theme_key;
+  theme_label?: string;
   status: attempt_status;
   score: number | null;
   hops: number;

@@ -37,6 +37,7 @@ import {
   upload_request,
   upload_response,
 } from '../dto/social_dtos.js';
+import { theme_ids, theme_query } from '../dto/game_dtos.js';
 import { proxy_service, safe_segment } from '../proxy/proxy_service.js';
 import { rate_limit_bucket } from '../rate_limit/rate_limit_guard.js';
 import { api_errors } from './api_errors.js';
@@ -375,11 +376,12 @@ export class leaderboards_controller {
   @Get('today_finishers')
   @public_route()
   @ApiQuery({ name: 'utc_date', required: false, example: '2026-12-02' })
+  @ApiQuery({ name: 'theme', required: false, enum: theme_ids, description: 'default general' })
   @limit_query()
-  @ApiOperation({ summary: "Everyone who completed today's daily, in finishing order, with their streak (never routes)" })
+  @ApiOperation({ summary: "Everyone who completed today's daily of a theme, in finishing order, with their streak (never routes)" })
   @ApiOkResponse({ type: today_finishers_response })
   @api_errors(400)
-  async today_finishers(@Req() req: Request, @Res() res: Response): Promise<void> {
+  async today_finishers(@Query() _query: theme_query, @Req() req: Request, @Res() res: Response): Promise<void> {
     await this.proxy.forward(req, res, '/internal/leaderboards/today_finishers', SOCIAL);
   }
 }

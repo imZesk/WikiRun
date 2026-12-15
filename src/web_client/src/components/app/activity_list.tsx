@@ -45,7 +45,8 @@ function describe(item: activity_item): { verb: React.ReactNode; body?: string; 
   }
 }
 
-export function ActivityList({ items, limit }: { items: activity_item[]; limit?: number }) {
+/** `me` (the viewer's nickname) turns their own entries into "You", so a feed of mostly-you does not repeat your name. */
+export function ActivityList({ items, limit, me }: { items: activity_item[]; limit?: number; me?: string | null }) {
   const shown = limit ? items.slice(0, limit) : items;
   return (
     <ActivityFeed>
@@ -60,7 +61,7 @@ export function ActivityList({ items, limit }: { items: activity_item[]; limit?:
               <ActivityHeader>
                 <ActivityActor asChild>
                   <Link to={`/u/${encodeURIComponent(item.actor.nickname)}`} className="hover:underline">
-                    {item.actor.display_name || item.actor.nickname}
+                    {me && item.actor.nickname === me ? 'You' : item.actor.display_name || item.actor.nickname}
                   </Link>
                 </ActivityActor>
                 {text.verb}

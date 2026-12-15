@@ -28,6 +28,7 @@ export interface history_row {
   started_at: Date;
   start_title: string;
   target_title: string;
+  theme: string;
 }
 
 export interface leaderboard_row {
@@ -83,11 +84,13 @@ function expire_with_outbox_sql(set_finished: string, set_elapsed: string, where
         FROM challenge c
        WHERE c.challenge_id = a.challenge_id AND a.status = 'active'${where_extra}
    RETURNING a.attempt_id, a.user_id, a.mode, a.status, a.score, a.hops, a.elapsed_ms, a.hints_used,
-             a.started_at, a.finished_at, c.utc_date AS c_utc_date, c.start_title, c.target_title, c.shortest_hops
+             a.started_at, a.finished_at, c.utc_date AS c_utc_date, c.start_title, c.target_title, c.shortest_hops,
+             c.theme AS c_theme
     ), emitted AS (
       INSERT INTO outbox_event (event_id, event_type, payload, occurred_at)
       SELECT gen_random_uuid(), 'attempt_finished', ${ATTEMPT_FINISHED_PAYLOAD_SQL}, e.finished_at
         FROM expired e JOIN app_user u ON u.user_id = e.user_id
+       WHERE e.mode <> 'duel' -- arena attempts are reported as arena_match_finished by the arena module
       RETURNING 1
     )
     SELECT (SELECT count(*) FROM expired)::int AS expired_count, (SELECT count(*) FROM emitted)::int AS emitted_count`;
@@ -174,9 +177,9 @@ export class attempts_store {
   async list_user_attempts(user_id: string, limit: number): Promise<history_row[]> {
     const rows = await this.data_source.query(
       `SELECT a.attempt_id, a.mode, a.status, a.score, a.hops, c.utc_date, a.started_at,
-              c.start_title, c.target_title
+              c.start_title, c.target_title, c.theme
          FROM attempt a JOIN challenge c ON c.challenge_id = a.challenge_id
-        WHERE a.user_id = $1
+        WHERE a.user_id = $1 AND a.mode <> 'duel'
         ORDER BY a.started_at DESC
         LIMIT $2`,
       [user_id, limit],
@@ -201,6 +204,18 @@ export class attempts_store {
       hops: Number(r.hops),
       elapsed_ms: Number(r.elapsed_ms),
     }));
+  }
+
+  /** Players who finished (won, lost or ran out of time, overdue active ones included) a daily challenge; abandons do not count. */
+  async count_finishers(challenge_id: string): Promise<number> {
+    const rows = (await this.data_source.query(
+      `SELECT count(*)::int AS finishers
+         FROM attempt a JOIN challenge c ON c.challenge_id = a.challenge_id
+        WHERE a.challenge_id = $1 AND a.mode = 'daily'
+          AND (a.status IN ('won', 'lost', 'expired') OR (a.status = 'active' AND now() > a.started_at + make_interval(secs => c.duration_s)))`,
+      [challenge_id],
+    )) as Array<{ finishers: number }>;
+    return Number(rows[0]?.finishers ?? 0);
   }
 
   async ping(): Promise<void> {

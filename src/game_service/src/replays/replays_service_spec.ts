@@ -8,7 +8,7 @@ import type { attempt_entity, attempt_status } from '../attempts/attempt_entity.
 import { attempts_service } from '../attempts/attempts_service.js';
 import type { attempts_store } from '../attempts/attempts_store.js';
 import type { move_entity } from '../attempts/move_entity.js';
-import { is_live_daily, replays_service, SPOILER_MESSAGE } from './replays_service.js';
+import { is_live_daily, replays_service, spoiler_message, SPOILER_MESSAGE, unlocks_daily_replays } from './replays_service.js';
 
 // ---------------------------------------------------------------- fakes
 const NOW = new Date('2026-12-02T12:00:00.000Z');
@@ -64,11 +64,12 @@ class fake_knowledge {
   }
 }
 
-function challenge(id: string, mode: 'daily' | 'practice', utc_date: string | null): challenge_entity {
+function challenge(id: string, mode: 'daily' | 'practice', utc_date: string | null, theme = 'general'): challenge_entity {
   return {
     challenge_id: id,
     utc_date,
     mode,
+    theme,
     wiki_lang: 'en',
     start_title: 'Pac-Man',
     target_title: 'Rembrandt',
@@ -117,7 +118,8 @@ function setup() {
   const today = challenge('c_today', 'daily', '2026-12-02');
   const yesterday = challenge('c_yesterday', 'daily', '2026-12-01');
   const practice = challenge('c_practice', 'practice', null);
-  for (const c of [today, yesterday, practice]) store.challenges.set(c.challenge_id, c);
+  const today_games = challenge('c_today_games', 'daily', '2026-12-02', 'video_games');
+  for (const c of [today, yesterday, practice, today_games]) store.challenges.set(c.challenge_id, c);
 
   const add = (a: attempt_entity, route: string[] = []): attempt_entity => {
     store.attempts.set(a.attempt_id, a);
@@ -138,7 +140,7 @@ function setup() {
     a.current_title = from;
     return a;
   };
-  return { service, store, knowledge, today, yesterday, practice, add };
+  return { service, store, knowledge, today, yesterday, practice, today_games, add };
 }
 
 // ---------------------------------------------------------------- tests
@@ -155,6 +157,8 @@ describe('replays_service', () => {
       hops: 3,
       elapsed_ms: 6000,
       utc_date: '2026-12-02',
+      theme: 'general',
+      theme_label: 'General',
       player: { user_id: OWNER.user_id, nickname: 'marco' },
       challenge: { start: { title: 'Pac-Man' }, target: { title: 'Rembrandt' } },
       shortest_hops: 3,
@@ -211,8 +215,28 @@ describe('replays_service', () => {
       const a = add(attempt(OWNER.user_id, today, 'won'), ['Rembrandt']);
       const own = add(attempt(VIEWER.user_id, today, 'active', new Date('2026-12-02T11:58:00.000Z')));
       await expect(service.get_replay(VIEWER, a.attempt_id)).rejects.toBeInstanceOf(ForbiddenException);
-      store.attempts.set(own.attempt_id, { ...own, status: 'abandoned' });
+      store.attempts.set(own.attempt_id, { ...own, status: 'abandoned', hops: 1 });
       await expect(service.get_replay(VIEWER, a.attempt_id)).resolves.toMatchObject({ player: { nickname: 'marco' } });
+    });
+
+    it("today's daily: abandoning your own daily with 0 moves does not unlock its replays", async () => {
+      const { service, store, today, add } = setup();
+      const a = add(attempt(OWNER.user_id, today, 'won'), ['Rembrandt']);
+      const own = add(attempt(VIEWER.user_id, today, 'abandoned'));
+      await expect(service.get_replay(VIEWER, a.attempt_id)).rejects.toThrow(new ForbiddenException(SPOILER_MESSAGE));
+      await expect(service.get_replay_article(VIEWER, a.attempt_id, 'Rembrandt')).rejects.toBeInstanceOf(ForbiddenException);
+      store.attempts.set(own.attempt_id, { ...own, hops: 1 });
+      await expect(service.get_replay(VIEWER, a.attempt_id)).resolves.toBeDefined();
+    });
+
+    it('unlocks_daily_replays: won/lost/expired, abandoned after a move, or past the deadline', () => {
+      const started_at = new Date('2026-12-02T11:00:00.000Z');
+      const c = { duration_s: 300 };
+      expect(['won', 'lost', 'expired'].map((status) => unlocks_daily_replays({ status: status as attempt_status, hops: 0, started_at }, c, NOW))).toEqual([true, true, true]);
+      expect(unlocks_daily_replays({ status: 'abandoned', hops: 0, started_at }, c, NOW)).toBe(false);
+      expect(unlocks_daily_replays({ status: 'abandoned', hops: 2, started_at }, c, NOW)).toBe(true);
+      expect(unlocks_daily_replays({ status: 'active', hops: 0, started_at }, c, NOW)).toBe(true);
+      expect(unlocks_daily_replays({ status: 'active', hops: 0, started_at: new Date(NOW.getTime() - 1000) }, c, NOW)).toBe(false);
     });
 
     it("today's daily: a viewer whose own daily ran out of time (not yet flipped) counts as finished", async () => {
@@ -227,6 +251,18 @@ describe('replays_service', () => {
       const a = add(attempt(OWNER.user_id, today, 'won'), ['Rembrandt']);
       add(attempt(VIEWER.user_id, yesterday, 'won', new Date('2026-12-01T10:00:00.000Z')));
       await expect(service.get_replay(VIEWER, a.attempt_id)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it("is per theme: finishing today's general daily does not unlock today's video games replays, and vice versa", async () => {
+      const { service, today, today_games, add } = setup();
+      const games_run = add(attempt(OWNER.user_id, today_games, 'won'), ['Rembrandt']);
+      const general_run = add(attempt(OWNER.user_id, today, 'won'), ['Rembrandt']);
+      add(attempt(VIEWER.user_id, today, 'abandoned'), ['Netherlands']);
+      await expect(service.get_replay(VIEWER, general_run.attempt_id)).resolves.toMatchObject({ theme: 'general' });
+      await expect(service.get_replay(VIEWER, games_run.attempt_id)).rejects.toThrow(new ForbiddenException(spoiler_message('video_games')));
+      add(attempt(VIEWER.user_id, today_games, 'won'));
+      await expect(service.get_replay(VIEWER, games_run.attempt_id)).resolves.toMatchObject({ theme: 'video_games', theme_label: 'Video games' });
+      expect(spoiler_message('video_games')).toContain("Finish today's daily");
     });
 
     it('past dailies and practice races are public', async () => {

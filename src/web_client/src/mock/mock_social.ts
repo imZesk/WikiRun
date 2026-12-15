@@ -19,6 +19,7 @@ import type {
 import { country_flag_url, medal_icon_url, region_flag_url, region_name, region_required, spain_regions } from '../shared/geo_data';
 import { accent_palette, level_for_xp, level_progress } from '../shared/social_format';
 import { today_utc, type mock_db, type mock_profile_row, type mock_user } from './mock_db';
+import { theme_label_of } from '../shared/themes';
 import { challenge_of, expire_if_needed, fail, reply, user_for, type mock_handler } from './mock_server';
 
 // ---------------------------------------------------------------- catalogs
@@ -58,6 +59,11 @@ const achievement_catalog: catalog_achievement[] = [
   { id: 'social_butterfly', name: 'Social butterfly', description: 'Follow 5 players.', tier: 'bronze', icon: 'social', xp: 50, metric: (s) => s.following_count, target: 5 },
   { id: 'popular', name: 'Popular', description: 'Have 5 followers.', tier: 'silver', icon: 'social', xp: 150, metric: (s) => s.followers_count, target: 5 },
   { id: 'customiser', name: 'Customiser', description: 'Set an avatar, a banner and a bio.', tier: 'bronze', icon: 'medal_bronze', xp: 50, metric: (s) => s.customised, target: 1 },
+  // Ranked arena (progress lives in game_service; the mock only lists them)
+  { id: 'arena_opening_move', name: 'Opening move', description: 'Win a ranked match.', tier: 'bronze', icon: 'arena_opening_move', xp: 50, metric: () => 0, target: 1 },
+  { id: 'arena_beat_the_machine', name: 'Beat the machine', description: 'Beat WikiBot in a ranked match.', tier: 'bronze', icon: 'arena_beat_the_machine', xp: 50, metric: () => 0, target: 1 },
+  { id: 'arena_good_article', name: 'Good article', description: 'Reach the Good article rank.', tier: 'silver', icon: 'arena_good_article', xp: 150, metric: () => 0, target: 1 },
+  { id: 'arena_featured', name: 'Featured', description: 'Reach the Featured rank.', tier: 'gold', icon: 'arena_featured', xp: 400, metric: () => 0, target: 1 },
 ];
 
 interface catalog_mission {
@@ -93,6 +99,7 @@ const weekly_mission_pool: catalog_mission[] = [
   { id: 'weekly_win_7', title: 'Seven wins', description: 'Win 7 races (daily or practice) this week.', target: 7, xp: 200, period: 'weekly', metric: (m) => m.week_attempts.filter((a) => a.status === 'won').length },
   { id: 'weekly_practice_10', title: 'Training block', description: 'Play 10 practice races this week.', target: 10, xp: 150, period: 'weekly', metric: (m) => m.week_attempts.filter((a) => a.mode === 'practice').length },
   { id: 'weekly_follow_3', title: 'Networking', description: 'Follow 3 new players this week.', target: 3, xp: 120, period: 'weekly', metric: (m) => m.follows_week },
+  { id: 'weekly_arena_5', title: 'Ranked regular', description: 'Play 5 ranked matches this week.', target: 5, xp: 150, period: 'weekly', metric: (m) => m.week_attempts.filter((a) => a.mode === 'duel' && a.status !== 'active').length },
 ];
 
 // ---------------------------------------------------------------- deterministic randomness
@@ -681,14 +688,17 @@ function activity_for(db: mock_db, user_ids: string[], viewer_id: string | null)
   return items.filter((item) => Date.parse(item.created_at) <= Date.now()).sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 40);
 }
 
-export function seeded_today_finishers(db: mock_db): today_finisher[] {
+/** Seeded runners who finished today's daily of a theme: all of them on General, a stable subset elsewhere. */
+export function seeded_today_finishers(db: mock_db, theme: string = 'general'): today_finisher[] {
   const list: today_finisher[] = [];
   for (const player of seed_players) {
     const finish = seed_history_of(player).today_finish;
     if (!finish) continue;
+    if (theme !== 'general' && hash_text(`${theme}:${player.nickname}`) % 3 !== 0) continue;
     const card = card_of(db, seed_id(player.nickname), null);
     const minutes = Math.min(finish.minute, Math.max(0, Math.floor((Date.now() - Date.parse(`${today_utc()}T00:00:00Z`)) / 60000) - 5));
-    list.push({ ...card, attempt_id: `${seed_id(player.nickname)}-today`, status: finish.status, score: finish.score, hops: finish.hops, elapsed_ms: finish.elapsed_ms, finished_at: new Date(Date.parse(`${today_utc()}T00:00:00Z`) + minutes * 60000).toISOString(), current_daily_streak: card.current_daily_streak ?? 0 });
+    // only the General run has a seeded replay
+    list.push({ ...card, attempt_id: theme === 'general' ? `${seed_id(player.nickname)}-today` : undefined, theme, status: finish.status, score: finish.score, hops: finish.hops, elapsed_ms: finish.elapsed_ms, finished_at: new Date(Date.parse(`${today_utc()}T00:00:00Z`) + minutes * 60000).toISOString(), current_daily_streak: card.current_daily_streak ?? 0 });
   }
   return list;
 }
@@ -777,6 +787,8 @@ function public_attempts_of(db: mock_db, user_id: string): public_attempt[] {
       return {
         attempt_id: `${user_id}-${index}`,
         mode: 'daily',
+        theme: 'general',
+        theme_label: 'General',
         status: run.won ? 'won' : 'lost',
         score: day.score ?? 0,
         hops: run.route.length - 1,
@@ -797,6 +809,8 @@ function public_attempts_of(db: mock_db, user_id: string): public_attempt[] {
       return {
         attempt_id: attempt.attempt_id,
         mode: attempt.mode,
+        theme: challenge.theme ?? 'general',
+        theme_label: theme_label_of(challenge.theme),
         status: attempt.status,
         score: attempt.score,
         hops: attempt.hops,
@@ -1007,16 +1021,17 @@ export const social_routes: [string, RegExp, mock_handler][] = [
     rows.sort((left, right) => right.wins - left.wins);
     return reply(200, { items: rows.map((row, index) => ({ ...row, rank: index + 1 })) });
   }],
-  ['GET', /^\/leaderboards\/today_finishers$/, (_request, _url, _match, db) => {
+  ['GET', /^\/leaderboards\/today_finishers$/, (_request, url, _match, db) => {
     const today = today_utc();
+    const theme = url.searchParams.get('theme') || 'general';
     const real: today_finisher[] = db.attempts
-      .filter((attempt) => attempt.mode === 'daily' && (attempt.status === 'won' || attempt.status === 'lost') && challenge_of(db, attempt).utc_date === today && db.profiles[attempt.user_id])
+      .filter((attempt) => attempt.mode === 'daily' && (attempt.status === 'won' || attempt.status === 'lost') && challenge_of(db, attempt).utc_date === today && (challenge_of(db, attempt).theme ?? 'general') === theme && db.profiles[attempt.user_id])
       .map((attempt) => {
         const card = card_of(db, attempt.user_id, null);
-        return { ...card, attempt_id: attempt.attempt_id, status: attempt.status, score: attempt.score, hops: attempt.hops, elapsed_ms: attempt.elapsed_ms, finished_at: attempt.finished_at ?? new Date().toISOString(), current_daily_streak: card.current_daily_streak ?? 0 };
+        return { ...card, attempt_id: attempt.attempt_id, theme, status: attempt.status, score: attempt.score, hops: attempt.hops, elapsed_ms: attempt.elapsed_ms, finished_at: attempt.finished_at ?? new Date().toISOString(), current_daily_streak: card.current_daily_streak ?? 0 };
       });
-    const items = [...real, ...seeded_today_finishers(db)].sort((left, right) => left.finished_at.localeCompare(right.finished_at)).map((item, index) => ({ ...item, rank: index + 1 }));
-    return reply(200, { utc_date: today, items });
+    const items = [...real, ...seeded_today_finishers(db, theme)].sort((left, right) => left.finished_at.localeCompare(right.finished_at)).map((item, index) => ({ ...item, rank: index + 1 }));
+    return reply(200, { utc_date: today, theme, theme_label: theme_label_of(theme), total: items.length, items });
   }],
   ['GET', /^\/geo\/countries$/, async () => reply(200, { items: await countries() })],
   ['GET', /^\/geo\/regions$/, (_request, url) => {

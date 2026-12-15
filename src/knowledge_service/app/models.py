@@ -1,6 +1,7 @@
 """knowledge_db data model: Wikipedia article cache + daily pins, redirects, summaries, Wikidata candidate pool,
 verified start/target pairs and generated challenges."""
 
+import re
 from datetime import date, datetime, timezone
 
 from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Text
@@ -98,13 +99,26 @@ class candidate_model(base_model):
 
 
 class verified_pair_model(base_model):
+    """Render-verified start/target pairs per theme (fallback when Wikipedia is unreachable, practice races)."""
+
     __tablename__ = "verified_pair"
 
+    theme: Mapped[str] = mapped_column(String(32), primary_key=True, default="general", server_default="general")
     start_title: Mapped[str] = mapped_column(String(512), primary_key=True)
     target_title: Mapped[str] = mapped_column(String(512), primary_key=True)
     path: Mapped[list] = mapped_column(json_type)
     hops: Mapped[int] = mapped_column(Integer)
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    # latest UTC date this pair was (or will be) a daily race: practice/arena/fallback picks skip pairs whose
+    # daily_date is today or later, so nobody can rehearse (or be spoiled on) a live daily route
+    daily_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+def not_a_live_daily(today: date):  # noqa: ANN201
+    """verified_pair filter for practice/arena/fallback picks: skip today's (and pregenerated future) daily pairs."""
+    from sqlalchemy import or_
+
+    return or_(verified_pair_model.daily_date.is_(None), verified_pair_model.daily_date < today)
 
 
 class generated_challenge_model(base_model):
@@ -122,5 +136,88 @@ class generated_challenge_model(base_model):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class arena_backlinks_model(base_model):
+    """Arena proximity: pages linking to a target (namespace 0, up to 500) cached per pinned target revision."""
+
+    __tablename__ = "arena_backlinks"
+
+    lang: Mapped[str] = mapped_column(String(16), primary_key=True)
+    target_title: Mapped[str] = mapped_column(String(512), primary_key=True)
+    target_revision: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    backlinks: Mapped[list] = mapped_column(json_type)
+    aliases: Mapped[list] = mapped_column(json_type)  # redirect titles of the target
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 def create_schema(engine) -> None:  # noqa: ANN001
     base_model.metadata.create_all(engine)
+    upgrade_schema(engine)
+    backfill_daily_dates(engine)
+
+
+def upgrade_schema(engine) -> None:  # noqa: ANN001
+    """In-place upgrades of tables created by older versions (create_all never alters an existing table).
+
+    v3 themes: verified_pair gains `theme` (existing pairs become `general`) and its primary key becomes
+    (theme, start_title, target_title).
+    Daily spoiler guard: verified_pair gains a nullable `daily_date` (filled by backfill_daily_dates)."""
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as connection:
+        has_theme = connection.exec_driver_sql(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'verified_pair' AND column_name = 'theme'"
+        ).first()
+        if has_theme is None:
+            connection.exec_driver_sql("LOCK TABLE verified_pair IN ACCESS EXCLUSIVE MODE")
+            connection.exec_driver_sql(
+                "ALTER TABLE verified_pair ADD COLUMN IF NOT EXISTS theme varchar(32) NOT NULL DEFAULT 'general'"
+            )
+            connection.exec_driver_sql(
+                "ALTER TABLE verified_pair DROP CONSTRAINT IF EXISTS verified_pair_pkey, "
+                "ADD CONSTRAINT verified_pair_pkey PRIMARY KEY (theme, start_title, target_title)"
+            )
+        has_daily_date = connection.exec_driver_sql(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'verified_pair' AND column_name = 'daily_date'"
+        ).first()
+        if has_daily_date is None:
+            connection.exec_driver_sql("ALTER TABLE verified_pair ADD COLUMN IF NOT EXISTS daily_date date")
+
+
+daily_seed_pattern = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def backfill_daily_dates(engine) -> int:  # noqa: ANN001
+    """Mark verified pairs that already served as a daily (generated_challenge rows under a "YYYY-MM-DD" seed).
+
+    Idempotent (only ever moves daily_date forward), so it runs on every start-up; it is what keeps dailies that were
+    added to verified_pair before daily_date existed (e.g. today's five) out of practice/arena picks."""
+    from sqlalchemy import or_, select, update
+
+    with engine.begin() as connection:
+        rows = connection.execute(
+            select(generated_challenge_model.seed, generated_challenge_model.start_title, generated_challenge_model.target_title)
+        ).all()
+        latest: dict[tuple[str, str], date] = {}
+        for seed, start_title, target_title in rows:
+            if not daily_seed_pattern.fullmatch(seed or ""):
+                continue
+            try:
+                day = date.fromisoformat(seed)
+            except ValueError:
+                continue
+            key = (start_title, target_title)
+            if key not in latest or latest[key] < day:
+                latest[key] = day
+        updated = 0
+        for (start_title, target_title), day in latest.items():
+            result = connection.execute(
+                update(verified_pair_model)
+                .where(
+                    verified_pair_model.start_title == start_title,
+                    verified_pair_model.target_title == target_title,
+                    or_(verified_pair_model.daily_date.is_(None), verified_pair_model.daily_date < day),
+                )
+                .values(daily_date=day)
+            )
+            updated += int(result.rowcount or 0)
+    return updated

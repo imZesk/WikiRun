@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { MedalScatter, landing_scatter } from './medal_scatter';
 import { Button } from '@/components/ui/button';
 import { Section, SectionContainer } from '@/components/ui/section';
 import { SectionHeader, SectionHeaderActions, SectionHeaderDescription, SectionHeaderHeading, SectionHeaderText } from '@/components/ui/section-header';
@@ -16,19 +17,20 @@ export function ClosingCta() {
     ? `${today.data.start.display_title} to ${today.data.target.display_title}. Your move`
     : 'Today’s race is waiting';
   return (
-    <Section className="border-t border-border">
+    <Section className="relative">
+      <MedalScatter medals={landing_scatter.cta} />
       <SectionContainer width="default">
         <SectionHeader align="center" size="lg" className="mx-auto max-w-3xl">
           <SectionHeaderText>
             <SectionHeaderHeading className="font-semibold">{heading}</SectionHeaderHeading>
             <SectionHeaderDescription>
-              {user ? 'Your streak is one race away.' : 'Create a free account to keep your streak and get on the boards.'} Today’s race closes in{' '}
+              {user ? 'Your streak is one race away.' : 'Create a free account to keep your streak and get on the boards.'} Today’s races close in{' '}
               <span className="tabular-nums text-foreground">{countdown}</span>
             </SectionHeaderDescription>
           </SectionHeaderText>
           <SectionHeaderActions size="lg">
             <Button asChild>
-              <Link to={play_target(Boolean(user))}>Play today’s race</Link>
+              <Link to={play_target(Boolean(user))}>Play today’s races</Link>
             </Button>
             {user ? null : (
               <Button variant="ghost" asChild>

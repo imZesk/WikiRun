@@ -14,10 +14,10 @@ export class attempts_controller {
 
   @Post()
   @HttpCode(201)
-  @ApiOperation({ summary: 'Start a race (daily: one ranked attempt per account; practice: random verified race, unranked)' })
-  @ApiResponse({ status: 409, description: 'daily race already played' })
+  @ApiOperation({ summary: 'Start a race (daily: one ranked attempt per account and theme; practice: random verified race, unranked, optionally themed)' })
+  @ApiResponse({ status: 409, description: "today's daily of that theme already played" })
   create(@current_user() user: auth_user, @Body() body: create_attempt_dto) {
-    return this.attempts.create_attempt(user, body.mode);
+    return this.attempts.create_attempt(user, body.mode, body.theme ?? 'general');
   }
 
   @Get(':attempt_id')

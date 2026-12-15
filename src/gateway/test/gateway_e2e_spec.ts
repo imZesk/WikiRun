@@ -38,6 +38,13 @@ function start_fake_upstream(recorded: recorded_request[]): Promise<Server> {
       };
       const path = (req.url ?? '').split('?')[0];
       if (path === '/health') return send(200, { status: 'ok' });
+      if (path.startsWith('/arena/')) {
+        if (req.method === 'DELETE' && path === '/arena/queue') {
+          res.writeHead(204);
+          return res.end();
+        }
+        return send(200, { echo_path: path, authorization: req.headers.authorization ?? null, body: body ? JSON.parse(body) : null });
+      }
       if (path === '/internal/health') {
         return send(200, { status: 'ok', candidate_count: 3, cached_articles: 2, wikipedia_reachable: true });
       }
@@ -48,6 +55,12 @@ function start_fake_upstream(recorded: recorded_request[]): Promise<Server> {
           token_type: 'bearer',
           user: { user_id: '11111111-1111-4111-8111-111111111111', nickname: parsed.nickname },
         });
+      }
+      if (path === '/themes') {
+        return send(200, { items: [{ theme: 'general', label: 'General', description: 'Anything goes: the classic daily race' }] });
+      }
+      if (path === '/challenges/today/all') {
+        return send(200, { utc_date: '2026-12-01', items: [], authorization: req.headers.authorization ?? null });
       }
       if (path === '/challenges/today') {
         return send(200, { challenge_id: 'c1', utc_date: '2026-12-01', duration_s: 300, rules_version: 2 });
@@ -293,6 +306,42 @@ describe('gateway (e2e, game_service mocked)', () => {
     expect(recorded.map((r) => r.url)).toEqual(['/challenges/today', '/leaderboard?limit=5']);
   });
 
+  describe('themed dailies', () => {
+    it('GET /api/themes is public and proxied to game_service', async () => {
+      const res = await request(app.getHttpServer()).get('/api/themes').expect(200);
+      expect(res.body.items[0]).toMatchObject({ theme: 'general', label: 'General' });
+      expect(recorded[0]).toMatchObject({ method: 'GET', url: '/themes' });
+    });
+
+    it('?theme= is validated before forwarding (today, leaderboard, today_finishers)', async () => {
+      await request(app.getHttpServer()).get('/api/challenges/today?theme=video_games').expect(200);
+      await request(app.getHttpServer()).get('/api/leaderboard?theme=pop_culture&limit=5').expect(200);
+      expect(recorded.map((r) => r.url)).toEqual(['/challenges/today?theme=video_games', '/leaderboard?theme=pop_culture&limit=5']);
+      for (const path of ['/api/challenges/today?theme=cooking', '/api/leaderboard?theme=x', '/api/leaderboards/today_finishers?theme=GENERAL']) {
+        const res = await request(app.getHttpServer()).get(path).expect(400);
+        expect(res.body.message).toContain('theme must be one of');
+      }
+      expect(recorded).toHaveLength(2);
+    });
+
+    it('today/all is public with optional auth: the token travels only once verified', async () => {
+      const anonymous = await request(app.getHttpServer()).get('/api/challenges/today/all').expect(200);
+      expect(anonymous.body.authorization).toBeNull();
+      const forged = await request(app.getHttpServer()).get('/api/challenges/today/all').set('Authorization', 'Bearer not.a.jwt').expect(200);
+      expect(forged.body.authorization).toBeNull();
+      const token = valid_token();
+      const authed = await request(app.getHttpServer()).get('/api/challenges/today/all').set('Authorization', `Bearer ${token}`).expect(200);
+      expect(authed.body.authorization).toBe(`Bearer ${token}`);
+    });
+
+    it('POST /api/attempts validates the optional theme', async () => {
+      const auth = { Authorization: `Bearer ${valid_token()}` };
+      const bad = await request(app.getHttpServer()).post('/api/attempts').set(auth).send({ mode: 'daily', theme: 'cooking' }).expect(400);
+      expect(JSON.stringify(bad.body.message)).toContain('theme');
+      expect(recorded).toHaveLength(0);
+    });
+  });
+
   describe('replays (public, optional auth)', () => {
     it('anonymous: forwarded without any Authorization header', async () => {
       const res = await request(app.getHttpServer()).get('/api/replays/abc').expect(200);
@@ -341,6 +390,81 @@ describe('gateway (e2e, game_service mocked)', () => {
     });
   });
 
+  describe('arena', () => {
+    const auth = () => ({ Authorization: `Bearer ${valid_token()}` });
+
+    it('queue routes need a token and are proxied with it', async () => {
+      await request(app.getHttpServer()).get('/api/arena/queue').expect(401);
+      await request(app.getHttpServer()).post('/api/arena/queue').send({}).expect(401);
+      expect(recorded).toHaveLength(0);
+      const joined = await request(app.getHttpServer()).post('/api/arena/queue').set(auth()).send({ theme: 'video_games' }).expect(200);
+      expect(joined.body).toMatchObject({ echo_path: '/arena/queue', body: { theme: 'video_games' } });
+      expect(joined.body.authorization).toMatch(/^Bearer /);
+      await request(app.getHttpServer()).post('/api/arena/queue').set(auth()).send({ theme: null }).expect(200);
+      await request(app.getHttpServer()).get('/api/arena/queue').set(auth()).expect(200);
+      await request(app.getHttpServer()).delete('/api/arena/queue').set(auth()).expect(204);
+      const bot = await request(app.getHttpServer()).post('/api/arena/queue/bot').set(auth()).send({}).expect(200);
+      expect(bot.body.echo_path).toBe('/arena/queue/bot');
+      expect(recorded.map((r) => `${r.method} ${r.url}`)).toEqual([
+        'POST /arena/queue', 'POST /arena/queue', 'GET /arena/queue', 'DELETE /arena/queue', 'POST /arena/queue/bot',
+      ]);
+    });
+
+    it('validates the queue theme before forwarding', async () => {
+      const res = await request(app.getHttpServer()).post('/api/arena/queue').set(auth()).send({ theme: 'cooking' }).expect(400);
+      expect(res.body.message).toContain('theme must be one of');
+      expect(recorded).toHaveLength(0);
+    });
+
+    it('match, forfeit and me are protected; ids are path-safe', async () => {
+      const id = '6b1f3c1e-8f0e-4a43-9a52-7c7c1d6e2f10';
+      await request(app.getHttpServer()).get(`/api/arena/matches/${id}`).expect(401);
+      await request(app.getHttpServer()).post(`/api/arena/matches/${id}/forfeit`).expect(401);
+      await request(app.getHttpServer()).get('/api/arena/me').expect(401);
+      expect((await request(app.getHttpServer()).get(`/api/arena/matches/${id}`).set(auth()).expect(200)).body.echo_path).toBe(`/arena/matches/${id}`);
+      await request(app.getHttpServer()).post(`/api/arena/matches/${id}/forfeit`).set(auth()).expect(200);
+      await request(app.getHttpServer()).get('/api/arena/me').set(auth()).expect(200);
+      await request(app.getHttpServer()).get('/api/arena/matches/..%2Fqueue').set(auth()).expect(404);
+    });
+
+    it('match replays are public with optional auth (like the history)', async () => {
+      const id = '6b1f3c1e-8f0e-4a43-9a52-7c7c1d6e2f10';
+      const anonymous = await request(app.getHttpServer()).get(`/api/arena/matches/${id}/replay`).expect(200);
+      expect(anonymous.body).toMatchObject({ echo_path: `/arena/matches/${id}/replay`, authorization: null });
+      const forged = sign({ sub: 'x', nickname: 'x' }, 'another_secret', { algorithm: 'HS256' });
+      const forged_res = await request(app.getHttpServer()).get(`/api/arena/matches/${id}/replay`).set('Authorization', `Bearer ${forged}`).expect(200);
+      expect(forged_res.body.authorization).toBeNull();
+      const mine = await request(app.getHttpServer()).get(`/api/arena/matches/${id}/replay`).set(auth()).expect(200);
+      expect(mine.body.authorization).toMatch(/^Bearer /);
+      await request(app.getHttpServer()).get('/api/arena/matches/not-a-uuid%2F..%2Fqueue/replay').expect(404);
+    });
+
+    it('leaderboard and player cards are public; history has optional auth', async () => {
+      const board = await request(app.getHttpServer()).get('/api/arena/leaderboard?limit=10').expect(200);
+      expect(board.body.authorization).toBeNull();
+      expect(recorded[0].url).toBe('/arena/leaderboard?limit=10');
+      await request(app.getHttpServer()).get('/api/arena/leaderboard?limit=500').expect(400);
+      await request(app.getHttpServer()).get('/api/arena/players/marco').expect(200);
+      const anonymous = await request(app.getHttpServer()).get('/api/arena/history?nickname=marco').expect(200);
+      expect(anonymous.body.authorization).toBeNull();
+      const forged = sign({ sub: 'x', nickname: 'x' }, 'another_secret', { algorithm: 'HS256' });
+      const forged_res = await request(app.getHttpServer()).get('/api/arena/history').set('Authorization', `Bearer ${forged}`).expect(200);
+      expect(forged_res.body.authorization).toBeNull();
+      const mine = await request(app.getHttpServer()).get('/api/arena/history').set(auth()).expect(200);
+      expect(mine.body.authorization).toMatch(/^Bearer /);
+    });
+
+    it('documents the arena routes in the OpenAPI document', async () => {
+      const res = await request(app.getHttpServer()).get('/api/docs/openapi.json').expect(200);
+      for (const path of ['/api/arena/queue', '/api/arena/queue/bot', '/api/arena/matches/{match_id}', '/api/arena/matches/{match_id}/forfeit',
+        '/api/arena/matches/{match_id}/replay', '/api/arena/me', '/api/arena/players/{nickname}', '/api/arena/leaderboard', '/api/arena/history']) {
+        expect(res.body.paths).toHaveProperty([path]);
+      }
+      expect(res.body.components.schemas.arena_match_state.properties).toHaveProperty('my_attempt_id');
+      expect(res.body.components.schemas.arena_player_view.properties).toHaveProperty('proximity');
+    });
+  });
+
   it('unknown routes return the uniform 404 shape', async () => {
     const res = await request(app.getHttpServer()).get('/api/does_not_exist').expect(404);
     expect(res.body).toMatchObject({ status_code: 404, error: 'not_found' });
@@ -355,6 +479,8 @@ describe('gateway (e2e, game_service mocked)', () => {
         '/api/auth/login',
         '/api/auth/me',
         '/api/challenges/today',
+        '/api/challenges/today/all',
+        '/api/themes',
         '/api/attempts',
         '/api/attempts/{attempt_id}',
         '/api/attempts/{attempt_id}/article',
@@ -381,6 +507,13 @@ describe('gateway (e2e, game_service mocked)', () => {
     expect(Object.keys(schemas.replay_step.properties).sort()).toEqual(['display_title', 'from_title', 'offset_ms', 'sequence', 'to_title']);
     expect(schemas.replay_response.properties.status.enum).not.toContain('active');
     expect(schemas.leaderboard_item.properties).toHaveProperty('attempt_id');
+    expect(Object.keys(schemas.create_attempt_request.properties).sort()).toEqual(['mode', 'theme']);
+    expect(schemas.today_all_item.properties).toHaveProperty('my_status');
+    expect(schemas.today_all_item.properties).toHaveProperty('finishers_count');
+    for (const name of ['attempt_state', 'attempt_result', 'replay_response', 'history_item', 'today_challenge_response']) {
+      expect(schemas[name].properties).toHaveProperty('theme');
+      expect(schemas[name].properties).toHaveProperty('theme_label');
+    }
     expect(res.body.paths['/api/replays/{attempt_id}'].get.security).toBeDefined();
     await request(app.getHttpServer()).get('/api/docs').expect(200);
   });

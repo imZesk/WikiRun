@@ -16,11 +16,19 @@ import { api_client } from '../api/api_client';
 import { StreakDisplay, streak_state_of } from '../components/app/streak_display';
 import { use_auth } from '../hooks/use_auth';
 import { use_document_title } from '../hooks/use_document_title';
-import { use_feed, use_missions, use_my_profile, use_streak_leaders, use_today_challenge, use_today_finishers } from '../hooks/use_social';
+import { use_feed, use_missions, use_my_profile, use_streak_leaders, use_today_all, use_today_finishers } from '../hooks/use_social';
+import { use_theme_choice } from '../hooks/use_theme_choice';
+import { TabsContent } from '@/components/ui/tabs';
+import { ThemeTabs } from '../components/app/theme_tabs';
+import type { today_all_item } from '../api/api_types';
+import { theme_catalog, theme_list, type theme_id } from '../shared/themes';
 import { format_long_date } from '../shared/format_utils';
-import { live_streak } from '../shared/social_format';
+import { live_streak, plural } from '../shared/social_format';
 import { PlayerAvatar } from '../components/app/player_avatar';
 import { PlayerName } from '../components/app/player_name';
+import { RankMedal } from '../components/app/rank_medal';
+import { use_arena_me } from '../hooks/use_arena';
+import { placement_matches, rank_caption } from '../shared/arena_ranks';
 
 function until_next_utc_day(now: number): string {
   const next = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate() + 1);
@@ -39,73 +47,93 @@ function NextRaceClock() {
   return <span className="tabular-nums">{until_next_utc_day(now)}</span>;
 }
 
-function TodayHero() {
+const finished_statuses = new Set(['won', 'lost', 'expired', 'abandoned']);
+
+/** Today's themed dailies with the viewer's state, plus the themes already finished. */
+function use_today_dailies() {
+  const all = use_today_all();
+  const items = all.data?.items ?? [];
+  const done = new Set(items.filter((item) => item.my_status && finished_statuses.has(item.my_status)).map((item) => item.theme));
+  return { all, items, done };
+}
+
+function TodayHero({ theme, on_theme }: { theme: theme_id; on_theme: (theme: theme_id) => void }) {
   const user = use_auth();
-  const today = use_today_challenge();
-  const played = today.data?.already_played;
+  const { all, items, done } = use_today_dailies();
+  const utc_date = all.data?.utc_date;
   return (
-    <section className="relative overflow-hidden rounded-xl bg-card p-5 ring-1 ring-border sm:p-8">
-      <div className="relative flex h-full flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="eyebrow text-brand">Today’s race · {today.data ? format_long_date(today.data.utc_date) : '…'}</div>
-          </div>
-          <h1 className="max-w-2xl font-heading text-4xl font-medium leading-[1.05] tracking-tight text-foreground sm:text-5xl">
-            Get from one article to another using only the links inside
-          </h1>
+    <section className="min-w-0 rounded-xl bg-card p-5 ring-1 ring-border sm:p-8">
+      <div className="flex h-full flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-3xl font-medium tracking-tight text-foreground">Today’s races</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-            <span>New race in <NextRaceClock /></span>
-            <HeroFinishers />
+            <span>{utc_date ? format_long_date(utc_date) : '…'}</span>
+            <span>New races in <NextRaceClock /></span>
+            {user && items.length ? (
+              <span>
+                <span className="tabular-nums text-foreground">{done.size}</span> of <span className="tabular-nums">{items.length}</span> dailies done
+              </span>
+            ) : null}
           </div>
         </div>
-        {today.isLoading ? (
-          <Skeleton className="h-32 w-full" />
-        ) : today.data ? (
-          <RaceCards start={today.data.start} target={today.data.target} />
-        ) : (
-          <p className="text-sm text-muted-foreground">Today’s race is being prepared. Try again in a minute.</p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          {played ? (
-            <>
-              <Button size="lg" variant="outline" asChild><Link to="/leaderboards?tab=today">See today’s leaderboard</Link></Button>
-              <Button size="lg" variant="ghost" asChild>
-                <Link to="/play/practice"><Shuffle /> Practice</Link>
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button size="lg" asChild>
-                <Link to={user ? '/play/daily' : '/register'}>
-                  {user ? 'Start today’s race' : 'Sign up and race'} <ArrowRight />
-                </Link>
-              </Button>
-              <Button size="lg" variant="ghost" asChild>
-                <Link to="/play/practice"><Shuffle /> Practice</Link>
-              </Button>
-            </>
-          )}
-        </div>
-        {played && user ? <TodayRouteTrail /> : null}
+        <ThemeTabs value={theme} on_change={(next) => (next === 'any' ? undefined : on_theme(next))} done={done} label="Today’s themed races">
+          {theme_list.map((info) => (
+            <TabsContent key={info.id} value={info.id} className="pt-5">
+              <ThemeRace theme={info.id} item={items.find((item) => item.theme === info.id)} loading={all.isLoading} failed={all.isError} />
+            </TabsContent>
+          ))}
+        </ThemeTabs>
       </div>
     </section>
   );
 }
 
-/** Your route through today's daily, drawn as a chain of article links (the WikiRun signature). */
-function TodayRouteTrail() {
-  const today = use_today_challenge();
-  const history = useQuery({ queryKey: ['me', 'attempts'], queryFn: api_client.get_my_attempts });
-  const attempt = history.data?.items.find((item) => item.mode === 'daily' && item.utc_date === today.data?.utc_date && item.status !== 'active');
-  const result = useQuery({
-    queryKey: ['result', attempt?.attempt_id],
-    queryFn: () => api_client.get_result(attempt!.attempt_id),
-    enabled: Boolean(attempt),
-  });
-  if (!attempt || !result.data) return null;
+/** One theme's daily: description and finishers, start → target, the main action and, once played, your route. */
+function ThemeRace({ theme, item, loading, failed }: { theme: theme_id; item: today_all_item | undefined; loading: boolean; failed: boolean }) {
+  const user = use_auth();
+  const info = theme_catalog[theme];
+  const status = item?.my_status ?? null;
+  const finished = status !== null && finished_statuses.has(status);
+  const board = `/leaderboards?tab=today&theme=${theme}`;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
+        <span>{info.description}</span>
+        <HeroFinishers theme={theme} />
+      </div>
+      {loading ? (
+        <Skeleton className="h-32 w-full" />
+      ) : item ? (
+        <RaceCards start={item.start} target={item.target} />
+      ) : (
+        <p className="text-sm text-muted-foreground">{failed ? 'Today’s races could not be loaded. Try again in a minute' : 'This race is being prepared. Try again in a minute'}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {finished ? (
+          <Button size="lg" variant="outline" asChild><Link to={board}>See the {info.label.toLowerCase()} leaderboard</Link></Button>
+        ) : (
+          <Button size="lg" asChild>
+            <Link to={user ? `/play/daily?theme=${theme}` : '/register'}>
+              {!user ? 'Sign up and race' : status === 'active' ? 'Resume your race' : 'Start today’s race'} <ArrowRight />
+            </Link>
+          </Button>
+        )}
+        <Button size="lg" variant="ghost" asChild>
+          <Link to={`/play/practice?theme=${theme}`}><Shuffle /> Practice</Link>
+        </Button>
+      </div>
+      {finished && user && item?.my_attempt_id ? <TodayRouteTrail attempt_id={item.my_attempt_id} /> : null}
+    </div>
+  );
+}
+
+/** Your route through one of today's dailies, drawn as a chain of article links (the WikiRun signature). */
+function TodayRouteTrail({ attempt_id }: { attempt_id: string }) {
+  const result = useQuery({ queryKey: ['result', attempt_id], queryFn: () => api_client.get_result(attempt_id) });
+  if (!result.data) return null;
   const data = result.data;
   return (
-    <div className="mt-auto flex flex-col gap-2 border-t border-border pt-5">
+    <div className="flex flex-col gap-2 border-t border-border pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="text-muted-foreground">
           Your route today · <span className="tabular-nums text-foreground">{data.hops} {data.hops === 1 ? 'click' : 'clicks'}</span>
@@ -118,11 +146,12 @@ function TodayRouteTrail() {
   );
 }
 
-function HeroFinishers() {
-  const finishers = use_today_finishers();
+function HeroFinishers({ theme }: { theme: theme_id }) {
+  const finishers = use_today_finishers(theme);
   if (!finishers.data) return null;
+  if (!finishers.data.items.length) return <span>Nobody has finished this one yet</span>;
   return (
-    <Link to="/leaderboards?tab=today" className="rounded-pill outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link to={`/leaderboards?tab=today&theme=${theme}`} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <FinishersStack items={finishers.data.items} size="xs" max={5} />
     </Link>
   );
@@ -140,7 +169,7 @@ function StreakCard() {
       <CardHeader>
         <CardTitle>Your streak</CardTitle>
         <CardDescription>
-          {state === 'at_risk' ? 'Play today’s daily to keep it alive' : state === 'done_today' ? 'Safe until tomorrow, 00:00 UTC' : 'Finish a daily to start a streak'}
+          {state === 'at_risk' ? 'Finish any of today’s dailies to keep it alive' : state === 'done_today' ? 'Safe until tomorrow, 00:00 UTC' : 'Finish a daily to start a streak'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex items-end justify-between gap-4">
@@ -153,6 +182,40 @@ function StreakCard() {
           <dt>Days to {live < 7 ? 7 : live < 30 ? 30 : 100}</dt>
           <dd className="font-semibold tabular-nums text-foreground">{Math.max(0, (live < 7 ? 7 : live < 30 ? 30 : 100) - live)}</dd>
         </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Your ranked class at a glance, with the way into a match. */
+function RankedCard() {
+  const me = use_arena_me();
+  const rank = me.data?.rank;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Ranked</CardTitle>
+        <CardDescription>
+          {!rank
+            ? 'One on one on the same pair of articles'
+            : rank.placement_left > 0
+              ? `${placement_matches - rank.placement_left} of ${placement_matches} placement matches played`
+              : `${me.data!.wins} won · ${me.data!.losses} lost`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex items-center justify-between gap-4">
+        {me.isLoading ? (
+          <Skeleton className="h-10 w-40" />
+        ) : (
+          <div className="flex items-center gap-3">
+            <RankMedal rank_id={rank?.rank_id ?? 'unranked'} size={32} />
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-foreground">{rank ? rank_caption(rank) : 'Unranked'}</span>
+              {rank && rank.placement_left === 0 ? <span className="text-xs tabular-nums text-muted-foreground">{rank.display_rating}</span> : null}
+            </div>
+          </div>
+        )}
+        <Button variant="outline" size="sm" asChild><Link to="/arena">Find a match</Link></Button>
       </CardContent>
     </Card>
   );
@@ -176,20 +239,31 @@ function MissionsCard() {
   );
 }
 
-function FinishersCard() {
-  const finishers = use_today_finishers();
+function FinishersCard({ theme }: { theme: theme_id }) {
+  const finishers = use_today_finishers(theme);
   const items = finishers.data?.items ?? [];
+  const label = theme_catalog[theme].label;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Today’s finishers</CardTitle>
-        <CardDescription>{items.length ? `${items.length} runners have completed today’s daily` : 'Nobody has finished yet. Be the first.'}</CardDescription>
+        <CardDescription>
+          {items.length ? `${plural(items.length, 'runner')} finished the ${label.toLowerCase()} daily` : `Nobody has finished the ${label.toLowerCase()} daily yet`}
+        </CardDescription>
         <CardAction>
-          <Button variant="ghost" size="sm" asChild><Link to="/leaderboards?tab=today">All</Link></Button>
+          <Button variant="ghost" size="sm" asChild><Link to={`/leaderboards?tab=today&theme=${theme}`}>All</Link></Button>
         </CardAction>
       </CardHeader>
       <CardContent>
-        {finishers.isLoading ? <Skeleton className="h-48 w-full" /> : <FinishersList items={items} limit={8} />}
+        {finishers.isLoading ? (
+          <Skeleton className="h-48 w-full" />
+        ) : items.length ? (
+          <FinishersList items={items} limit={8} />
+        ) : (
+          <Button variant="outline" asChild>
+            <Link to={`/play/daily?theme=${theme}`}>Be the first <ArrowRight /></Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -224,7 +298,7 @@ function FriendsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Friends activity</CardTitle>
+        <CardTitle>Activity</CardTitle>
         <CardDescription>You and the runners you follow</CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" asChild><Link to="/players"><UsersThree /> Find</Link></Button>
@@ -234,11 +308,11 @@ function FriendsCard() {
         {feed.isLoading ? (
           <Skeleton className="h-48 w-full" />
         ) : items.length ? (
-          <ActivityList items={items} limit={8} />
+          <ActivityList items={items} limit={8} me={user.nickname} />
         ) : (
           <EmptyState layout="inline">
             <EmptyStateTitle>Nothing yet</EmptyStateTitle>
-            <EmptyStateDescription>Follow a few runners to see their wins here.</EmptyStateDescription>
+            <EmptyStateDescription>Follow a few runners to see their wins here</EmptyStateDescription>
             <EmptyStateActions><Button variant="outline" asChild><Link to="/players">Browse players</Link></Button></EmptyStateActions>
           </EmptyState>
         )}
@@ -249,21 +323,29 @@ function FriendsCard() {
 
 export function HomePage() {
   const user = use_auth();
+  const [theme, choose_theme] = use_theme_choice();
   use_document_title(null);
   return (
     <LayoutContainer width="wide" gap={6}>
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
-        <TodayHero />
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <TodayHero theme={theme} on_theme={choose_theme} />
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <FinishersCard theme={theme} />
+            <FriendsCard />
+          </div>
+        </div>
         {user ? (
           <div className="flex flex-col gap-6">
             <StreakCard />
+            <RankedCard />
             <MissionsCard />
           </div>
         ) : (
           <Card>
             <CardHeader>
               <CardTitle>Join the race</CardTitle>
-              <CardDescription>Keep a daily streak, collect medals and follow other runners.</CardDescription>
+              <CardDescription>Keep a daily streak, collect medals and follow other runners</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <Button asChild><Link to="/register">Create an account</Link></Button>
@@ -271,10 +353,6 @@ export function HomePage() {
             </CardContent>
           </Card>
         )}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <FinishersCard />
-        <FriendsCard />
       </div>
     </LayoutContainer>
   );

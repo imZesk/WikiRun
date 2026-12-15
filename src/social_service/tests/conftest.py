@@ -70,7 +70,7 @@ class players:
     def finish(self, nickname: str, *, mode: str = "daily", status: str = "won", score: int = 800, hops: int = 4,
                elapsed_ms: int = 120_000, hints_used: int = 0, utc_date: date | None = None, target_title: str = "Rembrandt",
                route_titles: list[str] | None = None, finished_at: datetime | None = None, event_id: str | None = None,
-               attempt_id: str | None = None, shortest_hops: int | None = None):
+               attempt_id: str | None = None, shortest_hops: int | None = None, theme: str | None = None):
         finished = finished_at or clock.utc_now()
         payload = {"attempt_id": attempt_id or str(uuid.uuid4()), "user_id": self.ids[nickname], "nickname": nickname, "mode": mode,
                    "status": status, "score": score, "hops": hops, "elapsed_ms": elapsed_ms, "hints_used": hints_used,
@@ -79,6 +79,8 @@ class players:
                    "finished_at": finished.isoformat()}
         if shortest_hops is not None:
             payload["shortest_hops"] = shortest_hops
+        if theme is not None:
+            payload["theme"] = theme
         response = self.send("attempt_finished", payload, event_id)
         assert response.status_code == 200, response.text
         return response.json()

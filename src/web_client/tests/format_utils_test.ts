@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   build_share_text,
+  result_subtitle,
   compute_score,
   format_countdown,
   new_request_id,
@@ -37,10 +38,35 @@ describe('compute_score (rules_version 2)', () => {
 describe('build_share_text', () => {
   it('matches the spec example', () => {
     const text = build_share_text({ label: '2026-12-02', status: 'won', hops: 5, elapsed_ms: 94_400, score: 656 });
-    expect(text).toBe('WikiRun 2026-12-02 ✅ 5 clicks · 94 s · 656 pts');
+    expect(text).toBe('WikiRun 2026-12-02 · won · 5 clicks · 94 s · 656 pts');
   });
   it('uses the singular for one click', () => {
     expect(build_share_text({ label: 'practice', status: 'abandoned', hops: 1, elapsed_ms: 2000, score: 0 })).toContain('1 click ·');
+  });
+  it('uses plain words, no emoji', () => {
+    for (const status of ['won', 'lost', 'expired', 'abandoned', 'active'] as const) {
+      const text = build_share_text({ label: 'practice', status, hops: 3, elapsed_ms: 48_000, score: 0 });
+      expect(text).toMatch(/^[\x20-\x7e·]+$/);
+    }
+    expect(build_share_text({ label: 'practice', status: 'expired', hops: 3, elapsed_ms: 300_000, score: 0 })).toContain('· out of time ·');
+  });
+});
+
+describe('result_subtitle', () => {
+  it('only promises the streak for a finished daily', () => {
+    expect(result_subtitle('daily', 'won')).toContain('counts for your streak');
+    expect(result_subtitle('daily', 'expired')).toContain('counts for your streak');
+    expect(result_subtitle(undefined, 'lost')).toContain('counts for your streak');
+    expect(result_subtitle('daily', 'abandoned')).toContain('does not count for the streak');
+    for (const status of ['won', 'expired', 'abandoned'] as const) {
+      expect(result_subtitle('practice', status)).not.toMatch(/counts for your streak/);
+    }
+    expect(result_subtitle('practice', 'abandoned')).toContain('does not count as played');
+  });
+  it('has no trailing period', () => {
+    for (const mode of ['daily', 'practice'] as const) {
+      for (const status of ['won', 'lost', 'expired', 'abandoned'] as const) expect(result_subtitle(mode, status).endsWith('.')).toBe(false);
+    }
   });
 });
 

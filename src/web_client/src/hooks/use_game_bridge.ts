@@ -14,6 +14,8 @@ export interface game_window_state {
 export interface game_bridge_handlers {
   on_finished?: (attempt_id: string, status: string) => void;
   on_navigate?: (path: string) => void;
+  /** The game asks to confirm giving up (answer with post_to_game give_up_answer). */
+  on_give_up_request?: () => void;
 }
 
 const initial_state: game_window_state = { ready: false, hops: 0, remaining_ms: null, current_title: null, target_title: null, status: null, error: null };
@@ -45,7 +47,8 @@ export function use_game_bridge(frame_ref: RefObject<HTMLIFrameElement | null>, 
             target_title: event.target_title,
             status: event.status,
           }));
-        } else if (event.kind === 'error') set_state((previous) => ({ ...previous, error: event.message }));
+        } else if (event.kind === 'give_up_request') handlers_ref.current.on_give_up_request?.();
+        else if (event.kind === 'error') set_state((previous) => ({ ...previous, error: event.message }));
         else if (event.kind === 'finished') {
           set_state((previous) => ({ ...previous, status: event.status }));
           handlers_ref.current.on_finished?.(event.attempt_id, event.status);

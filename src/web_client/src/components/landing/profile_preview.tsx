@@ -9,6 +9,7 @@ import { live_streak } from '../../shared/social_format';
 import { CountryFlag, RegionFlag } from '../app/country_flag';
 import { MedalIcon } from '../app/medal_row';
 import { PlayerAvatar } from '../app/player_avatar';
+import { RouteTrail } from '../app/route_trail';
 
 function Figure({ value, label }: { value: React.ReactNode; label: string }) {
   return (
@@ -20,7 +21,7 @@ function Figure({ value, label }: { value: React.ReactNode; label: string }) {
 }
 
 /** A real public profile, shown as a compact card: banner, avatar, place, level, streak and medals. */
-export function ProfilePreview({ profile, loading, className }: { profile: public_profile | undefined; loading: boolean; className?: string }) {
+export function ProfilePreview({ profile, loading, route, className }: { profile: public_profile | undefined; loading: boolean; route?: string[] | null; className?: string }) {
   if (loading) return <Skeleton className={cn('h-96 w-full rounded-2xl', className)} />;
   if (!profile) return null;
   const name = profile.display_name || profile.nickname;
@@ -28,37 +29,39 @@ export function ProfilePreview({ profile, loading, className }: { profile: publi
   const medals = [...profile.medals].filter((medal) => medal.kind !== 'country' && medal.kind !== 'region').slice(0, 10);
   return (
     <article className={cn('overflow-hidden rounded-2xl bg-card ring-1 ring-border', className)} aria-label={`${name}’s profile`}>
-      <div className="h-28 bg-muted">
-        {profile.banner_url ? <img src={profile.banner_url} alt="" className="size-full object-cover" /> : null}
-      </div>
-      <div className="flex flex-col gap-5 p-5 pt-0">
-        <div className="-mt-8 flex items-end justify-between gap-3">
+      <div className="flex flex-col gap-5 p-5">
+        <div className="flex items-center gap-3">
           <PlayerAvatar
-            size="xl"
+            size="lg"
             nickname={profile.nickname}
             display_name={profile.display_name}
             avatar_url={profile.avatar_url}
             accent_color={profile.accent_color}
-            className="ring-4 ring-card"
           />
-          <Button variant="outline" size="sm" asChild>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate font-heading text-lg font-semibold text-foreground">{name}</h3>
+              {profile.region ? (
+                <RegionFlag code={profile.region.code} label={profile.region.name} size={13} />
+              ) : profile.country ? (
+                <CountryFlag code={profile.country.code} label={profile.country.name} size={13} />
+              ) : null}
+            </div>
+            <p className="truncate text-sm text-muted-foreground">
+              @{profile.nickname}
+              {profile.country ? ` · ${profile.region ? `${profile.region.name}, ` : ''}${profile.country.name}` : ''}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild className="shrink-0">
             <Link to={`/u/${encodeURIComponent(profile.nickname)}`}>View profile</Link>
           </Button>
         </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <h3 className="font-heading text-xl font-semibold text-foreground">{name}</h3>
-            {profile.region ? (
-              <RegionFlag code={profile.region.code} label={profile.region.name} size={13} />
-            ) : profile.country ? (
-              <CountryFlag code={profile.country.code} label={profile.country.name} size={13} />
-            ) : null}
+        {route && route.length >= 2 ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-muted-foreground">Latest route</span>
+            <RouteTrail titles={route} className="text-sm" />
           </div>
-          <p className="text-sm text-muted-foreground">
-            @{profile.nickname}
-            {profile.country ? ` · ${profile.region ? `${profile.region.name}, ` : ''}${profile.country.name}` : ''}
-          </p>
-        </div>
+        ) : null}
         <dl className="grid grid-cols-3 divide-x divide-border rounded-lg ring-1 ring-border">
           <Figure label="Level" value={profile.level} />
           <Figure

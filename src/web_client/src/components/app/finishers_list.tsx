@@ -41,7 +41,7 @@ export function FinishersList({ items, limit, className }: { items: today_finish
 /** Overlapping circles of today's finishers, in finishing order, with a "+N" chip and a count line. */
 export function FinishersStack({ items, max = 6, size = 'md', className }: { items: today_finisher[]; max?: number; size?: 'xs' | 'sm' | 'md' | 'lg'; className?: string }) {
   if (items.length === 0) {
-    return <p className={cn('text-sm text-muted-foreground', className)}>Nobody has finished today’s daily yet. Be the first.</p>;
+    return <p className={cn('text-sm text-muted-foreground', className)}>Nobody has finished this daily yet</p>;
   }
   // faces first so the stack reads as people; initials get distinct tints instead of a row of default blue
   const faces = [...items].sort((a, b) => Number(Boolean(b.avatar_url)) - Number(Boolean(a.avatar_url)));

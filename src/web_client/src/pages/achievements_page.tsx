@@ -2,6 +2,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { LayoutContainer, PageHeader, PageHeaderContent, PageHeaderDescription, PageHeaderHeading } from '@/components/ui/layout';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '../components/app/load_error';
 import { use_auth } from '../hooks/use_auth';
 import { use_document_title } from '../hooks/use_document_title';
 import { use_achievement_catalog, use_profile_achievements } from '../hooks/use_social';
@@ -14,6 +15,7 @@ export function AchievementsPage() {
   const mine = use_profile_achievements(user?.nickname);
   const items = (user ? mine.data : catalog.data) ?? [];
   const loading = user ? mine.isLoading : catalog.isLoading;
+  const failed = user ? mine.error : catalog.error;
   const unlocked = items.filter((item) => item.unlocked_at).length;
   const tiers: ('bronze' | 'silver' | 'gold')[] = ['bronze', 'silver', 'gold'];
   return (
@@ -21,7 +23,7 @@ export function AchievementsPage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderHeading>Achievements</PageHeaderHeading>
-          <PageHeaderDescription>Each one adds a pixel medal to your profile and XP to your level.</PageHeaderDescription>
+          <PageHeaderDescription>Each one adds a pixel medal to your profile and XP to your level</PageHeaderDescription>
         </PageHeaderContent>
       </PageHeader>
       {user && items.length ? (
@@ -37,6 +39,8 @@ export function AchievementsPage() {
       ) : null}
       {loading ? (
         <Skeleton className="h-96 w-full" />
+      ) : failed && !items.length ? (
+        <LoadError title="Could not load achievements" error={failed} />
       ) : (
         tiers.map((tier) => {
           const group = items.filter((item) => item.tier === tier);

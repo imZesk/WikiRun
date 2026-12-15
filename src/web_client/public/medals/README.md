@@ -9,7 +9,7 @@ Original pixel art made for WikiRun: 16×16 grid SVGs with `shape-rendering="cri
 | `verified` | `verified` | — |
 | `level` | `level_novice` (level 1+), `level_adept` (5+), `level_expert` (10+), `level_master` (20+) | `min_level` |
 | `streak` | `streak_flame_3`, `streak_flame_7`, `streak_flame_30`, `streak_flame_100` | `min_streak` |
-| `achievement` | `achievement_{achievement_id}` for the 20 achievements | `achievement_id`, `tier`, `icon`, `files_by_tier` {bronze, silver, gold} |
+| `achievement` | `achievement_{achievement_id}` for the 24 achievements (every achievement except `daily_wins_10`, which uses the generic silver medal) | `achievement_id`, `tier`, `icon`, `files_by_tier` {bronze, silver, gold} |
 | `achievement_generic` | `achievement_bronze`, `achievement_silver`, `achievement_gold`, `achievement_locked` | `tier` |
 
 Every achievement medal also exists in all three tiers (`achievement_{id}_{bronze|silver|gold}.svg`), so the tier in the social_service achievement catalog can differ from the default `tier` here. In that case, use `files_by_tier[tier]`.

@@ -14,7 +14,7 @@ export function RouteTrail({ titles, className }: { titles: string[]; className?
               target="_blank"
               rel="noreferrer"
               className={cn(
-                'text-brand underline decoration-brand/40 underline-offset-4 transition-colors hover:decoration-brand',
+                'text-brand-text underline decoration-brand/40 underline-offset-4 transition-colors hover:decoration-brand',
                 index === titles.length - 1 && 'font-medium',
               )}
             >

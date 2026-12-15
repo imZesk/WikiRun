@@ -23,7 +23,9 @@ export interface replay_step {
 
 export interface replay {
   attempt_id: string;
-  mode: 'daily' | 'practice';
+  mode: 'daily' | 'practice' | 'duel';
+  theme: string;
+  theme_label: string;
   status: attempt_status;
   score: number;
   hops: number;

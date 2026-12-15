@@ -1,6 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
-export type game_mode = 'daily' | 'practice';
+// duel: an arena match (src/arena); never ranked on the daily leaderboard, never sent to social_service
+export type game_mode = 'daily' | 'practice' | 'duel';
 
 @Entity({ name: 'challenge' })
 export class challenge_entity {
@@ -13,6 +14,10 @@ export class challenge_entity {
 
   @Column({ type: 'varchar', length: 16 })
   mode: game_mode;
+
+  // themed daily challenges: 'general' | 'video_games' | 'pop_culture' | 'science_nature' | 'history_geography'
+  @Column({ type: 'varchar', length: 32, default: 'general' })
+  theme: string;
 
   @Column({ type: 'varchar', length: 8 })
   wiki_lang: string;

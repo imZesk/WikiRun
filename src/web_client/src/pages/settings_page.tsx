@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 import { Check, Image as ImageIcon, Trash } from 'koala-icons';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -204,7 +205,7 @@ function ProfileForm({ profile }: { profile: my_profile }) {
   const toggle_medal = (medal_id: string): void => {
     const has = form.showcase_medals.includes(medal_id);
     if (!has && form.showcase_medals.length >= 6) {
-      toast.info('You can pin up to 6 medals.');
+      toast.info('You can pin up to 6 medals');
       return;
     }
     update({ showcase_medals: has ? form.showcase_medals.filter((id) => id !== medal_id) : [...form.showcase_medals, medal_id] });
@@ -228,7 +229,7 @@ function ProfileForm({ profile }: { profile: my_profile }) {
       <Card>
         <CardHeader>
           <CardTitle>About you</CardTitle>
-          <CardDescription>Shown on your public profile.</CardDescription>
+          <CardDescription>Shown on your public profile</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <Field>
@@ -253,26 +254,32 @@ function ProfileForm({ profile }: { profile: my_profile }) {
           </Field>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium text-foreground">Accent colour</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
+            {/* Radix radio group: one tab stop, arrow keys move and select. */}
+            <RadioGroupPrimitive.Root
+              className="flex flex-wrap gap-2"
+              aria-label="Accent colour"
+              orientation="horizontal"
+              value={form.accent_color}
+              onValueChange={(value) => update({ accent_color: value })}
+            >
               {accent_palette.map((item) => {
                 const selected = form.accent_color === item.key;
                 return (
-                  <button
+                  <RadioGroupPrimitive.Item
                     key={item.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
+                    value={item.key}
                     aria-label={item.label}
                     title={item.label}
-                    onClick={() => update({ accent_color: item.key })}
                     className={cn('grid size-9 cursor-pointer place-items-center rounded-pill ring-2 ring-offset-2 ring-offset-background transition-[box-shadow] focus-visible:outline-none focus-visible:ring-ring', selected ? 'ring-foreground' : 'ring-transparent')}
                     style={{ backgroundColor: item.hex }}
                   >
-                    {selected ? <Check className="size-4 text-white" /> : null}
-                  </button>
+                    <RadioGroupPrimitive.Indicator>
+                      <Check className="size-4 text-white" />
+                    </RadioGroupPrimitive.Indicator>
+                  </RadioGroupPrimitive.Item>
                 );
               })}
-            </div>
+            </RadioGroupPrimitive.Root>
           </fieldset>
         </CardContent>
       </Card>
@@ -323,7 +330,7 @@ function ProfileForm({ profile }: { profile: my_profile }) {
               })}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Win races and unlock achievements to earn medals.</p>
+            <p className="text-sm text-muted-foreground">Win races and unlock achievements to earn medals</p>
           )}
         </CardContent>
       </Card>

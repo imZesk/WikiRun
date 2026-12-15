@@ -139,3 +139,72 @@ def test_upload_rejections_over_http(client, game: players):
 def test_media_bad_names_404(client):
     for name in ("..%2F..%2Fetc%2Fpasswd", "a_123.webp", "x.png", "a_" + "0" * 32 + ".webp"):
         assert client.get(f"/internal/media/{name}").status_code == 404
+
+
+def test_old_avatar_is_deleted_only_after_commit(client, game: players, monkeypatch):
+    from app.db import session_scope
+    from app.models import profile
+    from app.routers import me_router
+
+    user_id = game.register("ada")
+    headers = game.headers("ada")
+    first = client.post("/internal/me/avatar", files={"file": ("a.png", make_image(300, 300), "image/png")}, headers=headers).json()
+    media_dir = Path(get_settings().media_dir)
+    seen = []
+    real_delete = me_router.delete_media
+
+    def checking_delete(directory, name):
+        if name == first["file"]:
+            with session_scope() as session:  # a fresh session sees only committed data
+                seen.append(session.get(profile, user_id).avatar_file)
+        real_delete(directory, name)
+
+    monkeypatch.setattr(me_router, "delete_media", checking_delete)
+    second = client.post("/internal/me/avatar", files={"file": ("b.png", make_image(300, 300), "image/png")}, headers=headers).json()
+    assert seen == [second["file"]]  # the new name was already committed when the old file went
+    assert not (media_dir / first["file"]).exists() and (media_dir / second["file"]).exists()
+
+
+def test_failed_upload_transaction_keeps_the_old_file(client, game: players, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.routers import me_router
+
+    game.register("ada")
+    headers = game.headers("ada")
+    first = client.post("/internal/me/avatar", files={"file": ("a.png", make_image(300, 300), "image/png")}, headers=headers).json()
+    media_dir = Path(get_settings().media_dir)
+    before = set(os.listdir(media_dir))
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(me_router, "_check_customiser", broken)
+    lenient = TestClient(client.app, raise_server_exceptions=False)
+    response = lenient.post("/internal/me/avatar", files={"file": ("b.png", make_image(300, 300), "image/png")}, headers=headers)
+    assert response.status_code == 500
+    assert (media_dir / first["file"]).exists()
+    assert set(os.listdir(media_dir)) == before  # the orphan new file was cleaned up
+    assert client.get("/internal/me/profile", headers=headers).json()["avatar_url"] == f"/media/{first['file']}"
+
+
+def test_delete_avatar_is_committed_before_the_file_goes(client, game: players, monkeypatch):
+    from app.db import session_scope
+    from app.models import profile
+    from app.routers import me_router
+
+    user_id = game.register("ada")
+    headers = game.headers("ada")
+    first = client.post("/internal/me/avatar", files={"file": ("a.png", make_image(300, 300), "image/png")}, headers=headers).json()
+    seen = []
+    real_delete = me_router.delete_media
+
+    def checking_delete(directory, name):
+        with session_scope() as session:
+            seen.append(session.get(profile, user_id).avatar_file)
+        real_delete(directory, name)
+
+    monkeypatch.setattr(me_router, "delete_media", checking_delete)
+    assert client.delete("/internal/me/avatar", headers=headers).json() == {"deleted": True}
+    assert seen == [None]
+    assert not (Path(get_settings().media_dir) / first["file"]).exists()

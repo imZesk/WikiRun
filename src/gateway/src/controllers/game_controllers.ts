@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -20,6 +20,10 @@ import {
   leaderboard_response,
   replay_response,
   submit_move_request,
+  theme_ids,
+  theme_query,
+  themes_response,
+  today_all_response,
   today_challenge_response,
 } from '../dto/game_dtos.js';
 import { proxy_service, safe_segment } from '../proxy/proxy_service.js';
@@ -27,6 +31,23 @@ import { api_errors } from './api_errors.js';
 
 const attempt_id_param = () => ApiParam({ name: 'attempt_id', format: 'uuid' });
 const enc = safe_segment;
+
+const theme_api_query = () => ApiQuery({ name: 'theme', required: false, enum: theme_ids, description: 'default general' });
+
+@ApiTags('themes')
+@Controller('themes')
+export class themes_controller {
+  constructor(private readonly proxy: proxy_service) {}
+
+  @Get()
+  @public_route()
+  @ApiOperation({ summary: 'Theme catalog of the daily challenges', description: 'Public, static, in display order.' })
+  @ApiOkResponse({ type: themes_response })
+  @api_errors()
+  async list(@Req() req: Request, @Res() res: Response): Promise<void> {
+    await this.proxy.forward(req, res, '/themes');
+  }
+}
 
 @ApiTags('challenges')
 @Controller('challenges')
@@ -36,14 +57,33 @@ export class challenges_controller {
   @Get('today')
   @public_route()
   @ApiBearerAuth()
+  @theme_api_query()
   @ApiOperation({
-    summary: "Today's shared daily challenge (UTC)",
-    description: 'Public. Created lazily on first request of the UTC day. With a valid token, `already_played` is included.',
+    summary: "Today's shared daily challenge of a theme (UTC)",
+    description:
+      'Public. One daily per theme (default general), created lazily on the first request of the UTC day. ' +
+      'With a valid token, `already_played` and `attempt_id` reflect the caller. 400 for an unknown theme.',
   })
   @ApiOkResponse({ type: today_challenge_response })
-  @api_errors()
-  async today(@Req() req: Request, @Res() res: Response): Promise<void> {
+  @api_errors(400)
+  async today(@Query() _query: theme_query, @Req() req: Request, @Res() res: Response): Promise<void> {
     await this.proxy.forward(req, res, '/challenges/today');
+  }
+
+  @Get('today/all')
+  @optional_auth_route()
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Today's five themed dailies (UTC), catalog order",
+    description:
+      "Public, token optional. Each item is the today challenge of one theme plus the caller's `my_status` / `my_attempt_id` " +
+      '(null when anonymous or not played) and `finishers_count`. Missing dailies are created on the fly; a theme whose live ' +
+      "generation fails falls back to that theme's pre-verified pairs.",
+  })
+  @ApiOkResponse({ type: today_all_response })
+  @api_errors()
+  async today_all(@Req() req: Request, @Res() res: Response): Promise<void> {
+    await this.proxy.forward(req, res, '/challenges/today/all', { optional_auth: true });
   }
 }
 
@@ -57,10 +97,11 @@ export class attempts_controller {
   @ApiOperation({
     summary: 'Start an attempt',
     description:
-      'daily: the single ranked attempt for today (409 if already played). practice: new random verified race, unranked, unlimited.',
+      "daily: the single ranked attempt of today's daily of `theme` (default general; one per theme, 409 if that theme was already played). " +
+      'practice: new random verified race (of `theme`, if given), unranked, unlimited.',
   })
   @ApiCreatedResponse({ type: attempt_state })
-  @api_errors(400, 401, [409, 'Daily attempt already used today'], [503, 'Wikipedia/knowledge_service unavailable'])
+  @api_errors(400, 401, [409, "Today's daily of this theme was already played"], [503, 'Wikipedia/knowledge_service unavailable'])
   async create(@Body() _body: create_attempt_request, @Req() req: Request, @Res() res: Response): Promise<void> {
     await this.proxy.forward(req, res, '/attempts');
   }
@@ -151,8 +192,8 @@ export class replays_controller {
     summary: 'Replay of a finished attempt (public, token optional)',
     description:
       'Every click of a finished attempt (won, lost, expired or abandoned) with its offset from the start, the player and the short route. ' +
-      "Spoiler rule: a daily attempt of today's challenge (UTC) is visible only to its owner and to logged-in players who already " +
-      "finished their own daily today (403 otherwise). Practice races and past dailies are public. 404 while the attempt is still active. " +
+      "Spoiler rule (per theme): a daily attempt of today's challenge of theme T (UTC) is visible only to its owner and to logged-in players " +
+      "who already finished their own today's daily of theme T (403 otherwise). Practice races and past dailies are public. 404 while the attempt is still active. " +
       'An invalid or expired token is treated as anonymous; the token is only forwarded once verified here.',
   })
   @ApiOkResponse({ type: replay_response })
@@ -186,12 +227,13 @@ export class leaderboard_controller {
 
   @Get()
   @public_route()
-  @ApiQuery({ name: 'challenge_id', required: false, description: "Defaults to today's daily challenge" })
+  @ApiQuery({ name: 'challenge_id', required: false, description: "Defaults to today's daily challenge of `theme`" })
+  @theme_api_query()
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20 })
-  @ApiOperation({ summary: 'Daily leaderboard (finished daily attempts; score desc, elapsed asc, finished_at asc)' })
+  @ApiOperation({ summary: 'Daily leaderboard of a theme (finished daily attempts; score desc, elapsed asc, finished_at asc)' })
   @ApiOkResponse({ type: leaderboard_response })
   @api_errors(400, 404)
-  async list(@Req() req: Request, @Res() res: Response): Promise<void> {
+  async list(@Query() _query: theme_query, @Req() req: Request, @Res() res: Response): Promise<void> {
     await this.proxy.forward(req, res, '/leaderboard');
   }
 }

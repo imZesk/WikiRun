@@ -5,12 +5,14 @@ import { jwt_precheck_guard } from './auth/jwt_precheck_guard.js';
 import { APP_CONFIG, load_app_config } from './common/app_config.js';
 import { http_error_filter } from './common/http_error_filter.js';
 import { request_id_middleware } from './common/request_id_middleware.js';
+import { arena_controller } from './controllers/arena_controller.js';
 import { auth_controller } from './controllers/auth_controller.js';
 import {
   attempts_controller,
   challenges_controller,
   leaderboard_controller,
   replays_controller,
+  themes_controller,
   users_controller,
 } from './controllers/game_controllers.js';
 import { media_controller } from './controllers/media_controller.js';
@@ -29,11 +31,13 @@ import { rate_limit_guard } from './rate_limit/rate_limit_guard.js';
   imports: [JwtModule.register({})],
   controllers: [
     auth_controller,
+    themes_controller,
     challenges_controller,
     attempts_controller,
     leaderboard_controller,
     replays_controller,
     users_controller,
+    arena_controller,
     profiles_controller,
     me_controller,
     catalog_controller,

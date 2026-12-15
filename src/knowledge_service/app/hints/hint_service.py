@@ -254,6 +254,21 @@ def leaks_spoiler(text: str, grounding: hint_grounding) -> bool:
     return any(len(name) > 3 and name.lower() in lowered and name.lower() not in grounding.target_title.lower() for name in names)
 
 
+max_hint_chars = 400
+
+
+def truncate_at_word(text: str, limit: int) -> str:
+    """At most `limit` characters, cut at the last word boundary (with an ellipsis) instead of mid-word."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    boundary = cut.rfind(" ")
+    if boundary >= limit // 2:
+        cut = cut[:boundary]
+    return cut.rstrip(" ,;:-") + "…"
+
+
 class hint_service:
     def __init__(
         self,
@@ -327,4 +342,4 @@ class hint_service:
             logger.warning("llm_hint_content_filter")
             return None
         text = (choice.get("message", {}).get("content") or "").strip()
-        return text[:400] or None
+        return truncate_at_word(text, max_hint_chars) or None

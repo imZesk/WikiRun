@@ -26,9 +26,6 @@ async function bootstrap(): Promise<void> {
     rate_limit_per_minute: config.rate_limit_per_minute,
     auth_rate_limit_per_minute: config.auth_rate_limit_per_minute,
   });
-  if (config.jwt_secret === 'change_me_to_a_long_random_secret') {
-    logger.warn({ event: 'insecure_default_jwt_secret', message: 'Set JWT_SECRET outside local development' });
-  }
 }
 
 void bootstrap();

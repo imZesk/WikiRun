@@ -9,6 +9,23 @@
   --font-heading: "DM Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Brand tone for text. Raw --brand (Koala blue) reads at only 3.8:1 on the dark ground, so text uses a lighter
+   mix of it in dark themes (about 6:1 on background, 5.8:1 on card, 5.5:1 on muted) and the darker
+   --brand-strong in light. Fills, rings and icons keep --brand. */
+:root {
+  --brand_text: var(--brand-strong);
+}
+
+.dark,
+.moonlight {
+  --brand_text: color-mix(in oklch, var(--brand), white 25%);
+}
+
+/* Tailwind theme key: its name sets the utility (`text-brand-text`), so it keeps Tailwind's spelling. */
+@theme inline {
+  --color-brand-text: var(--brand_text);
+}
+
 
 /* Landing (/welcome, and / when logged out): always dark, on pure black.
    The wrapper carries `.dark`, so these overrides sit on top of the dark roles. */

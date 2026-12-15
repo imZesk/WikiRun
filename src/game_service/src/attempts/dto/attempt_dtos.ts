@@ -1,12 +1,22 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { DEFAULT_THEME, THEME_IDS } from '../../themes/themes.js';
 import type { attempt_status } from '../attempt_entity.js';
 
 export class create_attempt_dto {
   @ApiProperty({ enum: ['daily', 'practice'] })
   @IsIn(['daily', 'practice'])
   mode: 'daily' | 'practice';
+
+  @ApiPropertyOptional({
+    enum: THEME_IDS,
+    default: DEFAULT_THEME,
+    description: "daily: which of today's themed dailies (one ranked attempt per theme); practice: random verified pair of that theme",
+  })
+  @IsOptional()
+  @IsIn(THEME_IDS, { message: `theme must be one of: ${THEME_IDS.join(', ')}` })
+  theme?: string;
 }
 
 export class submit_move_dto {
@@ -41,7 +51,9 @@ export interface article_card extends article_ref {
 
 export interface attempt_state {
   attempt_id: string;
-  mode: 'daily' | 'practice';
+  mode: 'daily' | 'practice' | 'duel';
+  theme: string;
+  theme_label: string;
   status: attempt_status;
   version: number;
   hops: number;
@@ -57,7 +69,9 @@ export interface attempt_state {
 
 export interface attempt_result {
   attempt_id: string;
-  mode: 'daily' | 'practice';
+  mode: 'daily' | 'practice' | 'duel';
+  theme: string;
+  theme_label: string;
   status: attempt_status;
   score: number;
   hops: number;

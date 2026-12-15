@@ -128,18 +128,19 @@ def level_icon(level: int) -> str:
 
 
 def achievements_view(session: Session, owner: profile, stats: user_stats | None) -> list[dict]:
-    from app.domain.progression import metric_value
+    from app.domain.progression import metric_value, theme_progress
 
     catalogs = get_catalogs()
     unlocked = {row.achievement_id: row for row in session.scalars(
         select(user_achievement).where(user_achievement.user_id == owner.user_id))}
     social = social_counts(session, owner.user_id)
     stats = stats or user_stats(user_id=owner.user_id)
+    counters = theme_progress(session, owner.user_id)
     items = []
     for definition in catalogs.achievements:
         row = unlocked.get(definition.id)
         done = row is not None and row.unlocked_at is not None
-        progress = definition.target if done else min(definition.target, metric_value(definition, stats, owner, social, {}))
+        progress = definition.target if done else min(definition.target, metric_value(definition, stats, owner, social, counters))
         items.append({
             "achievement_id": definition.id, "name": definition.name, "description": definition.description,
             "tier": definition.tier, "xp": definition.xp, "icon_url": catalogs.icon_url(definition.icon),
@@ -192,14 +193,16 @@ def profile_view(session: Session, owner: profile, viewer_id: str | None) -> dic
     }
 
 
-def heatmap_view(dates_status: dict[date, tuple[str, int]], stats: user_stats | None, today: date) -> dict:
+def heatmap_view(dates_status: dict[date, tuple[str, int]], stats: user_stats | None, today: date,
+                 themes_per_day: dict[date, int] | None = None) -> dict:
     start = today - timedelta(days=364)
     days = []
     for offset in range(365):
         day = start + timedelta(days=offset)
         entry = dates_status.get(day)
         days.append({"date": day.isoformat(), "count": 1 if entry else 0, "value": 0 if not entry else (2 if entry[0] == "won" else 1),
-                     "status": entry[0] if entry else None, "score": entry[1] if entry else None})
+                     "status": entry[0] if entry else None, "score": entry[1] if entry else None,
+                     "themes_completed": (themes_per_day or {}).get(day, 1 if entry else 0)})
     completed = sorted(day.isoformat() for day in dates_status if start <= day <= today)
     return {
         "start_date": start.isoformat(),

@@ -1,5 +1,6 @@
 import { ArrowRight } from 'koala-icons';
 import { cn } from '@/lib/utils';
+import { ArticleThumb } from './article_thumb';
 import type { article_summary } from '../../api/api_types';
 
 function ArticleCard({ label, article, tone }: { label: string; article: article_summary; tone: 'start' | 'target' }) {
@@ -9,20 +10,9 @@ function ArticleCard({ label, article, tone }: { label: string; article: article
         'relative flex min-w-0 flex-1 gap-4 overflow-hidden rounded-md bg-card p-4 ring-1 ring-border',
       )}
     >
-      {article.thumbnail_url ? (
-        <img
-          src={article.thumbnail_url}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="size-20 shrink-0 rounded-sm object-cover ring-1 ring-inset ring-black/10 sm:size-24"
-        />
-      ) : (
-        <div className="grid size-20 shrink-0 place-items-center rounded-sm bg-muted font-heading font-medium text-4xl text-muted-foreground sm:size-24">
-          {article.display_title.charAt(0)}
-        </div>
-      )}
+      <ArticleThumb article={article} className="size-20 sm:size-24" letter_class="text-4xl" />
       <div className="min-w-0">
-        <div className={cn('eyebrow', tone === 'target' && 'text-brand')}>{label}</div>
+        <div className={cn('eyebrow', tone === 'target' && 'text-brand-text')}>{label}</div>
         <h3 className="mt-1 font-heading font-medium text-2xl leading-tight text-foreground sm:text-[1.75rem]">{article.display_title}</h3>
         {article.description ? <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{article.description}</p> : null}
       </div>

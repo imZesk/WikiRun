@@ -4,6 +4,7 @@ import { api_client } from '../api/api_client';
 import { social_api } from '../api/social_api';
 import type { player_sort, profile_patch } from '../api/social_types';
 import { use_auth } from './use_auth';
+import { default_theme } from '../shared/themes';
 
 export const query_keys = {
   today: ['today_challenge'] as const,
@@ -13,9 +14,21 @@ export const query_keys = {
   feed: ['me', 'feed'] as const,
 };
 
-export function use_today_challenge() {
+/** Today's daily of one theme (General when omitted). */
+export function use_today_challenge(theme: string = default_theme) {
   const user = use_auth();
-  return useQuery({ queryKey: [...query_keys.today, user?.user_id ?? 'anon'], queryFn: api_client.get_today_challenge, staleTime: 60_000 });
+  return useQuery({ queryKey: [...query_keys.today, theme, user?.user_id ?? 'anon'], queryFn: () => api_client.get_today_challenge(theme), staleTime: 60_000 });
+}
+
+/** Every themed daily of today with the viewer's status (shares the today_challenge key prefix for invalidation). */
+export function use_today_all() {
+  const user = use_auth();
+  return useQuery({ queryKey: [...query_keys.today, 'all', user?.user_id ?? 'anon'], queryFn: api_client.get_today_all, staleTime: 60_000 });
+}
+
+/** The theme catalog as the server labels it. */
+export function use_themes() {
+  return useQuery({ queryKey: ['themes'], queryFn: api_client.get_themes, staleTime: Infinity });
 }
 
 export function use_profile(nickname: string | undefined) {
@@ -61,8 +74,8 @@ export function use_feed() {
   return useQuery({ queryKey: [...query_keys.feed, user?.user_id], queryFn: social_api.get_feed, enabled: Boolean(user) });
 }
 
-export function use_today_finishers() {
-  return useQuery({ queryKey: ['leaderboards', 'today_finishers'], queryFn: social_api.get_today_finishers, refetchInterval: 60_000 });
+export function use_today_finishers(theme: string = default_theme) {
+  return useQuery({ queryKey: ['leaderboards', 'today_finishers', theme], queryFn: () => social_api.get_today_finishers(theme), refetchInterval: 60_000 });
 }
 
 export function use_streak_leaders() {
@@ -77,8 +90,8 @@ export function use_wins_leaders() {
   return useQuery({ queryKey: ['leaderboards', 'wins'], queryFn: social_api.get_wins_leaders, retry: false });
 }
 
-export function use_daily_leaderboard() {
-  return useQuery({ queryKey: ['leaderboard', 'today'], queryFn: () => api_client.get_leaderboard(undefined, 50) });
+export function use_daily_leaderboard(theme: string = default_theme) {
+  return useQuery({ queryKey: ['leaderboards', 'today', theme], queryFn: () => api_client.get_leaderboard(undefined, 50, theme) });
 }
 
 export function use_players(params: { query?: string; country_code?: string; sort?: player_sort; page?: number; page_size?: number }) {

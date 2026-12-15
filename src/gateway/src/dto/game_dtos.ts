@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsNotEmpty, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 // ---------- shared pieces ----------
 
@@ -36,6 +36,35 @@ export class current_article_ref extends article_ref {
   revision_id: number;
 }
 
+// ---------- themes ----------
+
+/** Static theme catalog of the daily challenges (same ids in every service, display order). */
+export const theme_ids = ['general', 'video_games', 'pop_culture', 'science_nature', 'history_geography'] as const;
+export const theme_message = `theme must be one of: ${theme_ids.join(', ')}`;
+
+export class theme_item {
+  @ApiProperty({ enum: theme_ids, example: 'video_games' })
+  theme: string;
+
+  @ApiProperty({ example: 'Video games' })
+  label: string;
+
+  @ApiProperty({ example: 'Consoles, studios, characters and the games themselves' })
+  description: string;
+}
+
+export class themes_response {
+  @ApiProperty({ type: [theme_item] })
+  items: theme_item[];
+}
+
+export class theme_query {
+  @ApiPropertyOptional({ enum: theme_ids, default: 'general' })
+  @IsOptional()
+  @IsIn(theme_ids as unknown as string[], { message: theme_message })
+  theme?: string;
+}
+
 // ---------- challenges ----------
 
 export class today_challenge_response {
@@ -44,6 +73,12 @@ export class today_challenge_response {
 
   @ApiProperty({ format: 'date', example: '2026-12-01' })
   utc_date: string;
+
+  @ApiProperty({ enum: theme_ids, example: 'general' })
+  theme: string;
+
+  @ApiProperty({ example: 'General' })
+  theme_label: string;
 
   @ApiProperty({ type: article_summary })
   start: article_summary;
@@ -59,6 +94,28 @@ export class today_challenge_response {
 
   @ApiPropertyOptional({ description: 'Only meaningful when the request carries a valid token' })
   already_played?: boolean;
+
+  @ApiProperty({ format: 'uuid', nullable: true, description: "the caller's attempt on this daily, if any" })
+  attempt_id: string | null;
+}
+
+export class today_all_item extends today_challenge_response {
+  @ApiProperty({ enum: ['active', 'won', 'lost', 'expired', 'abandoned'], nullable: true, description: 'null when anonymous or not played yet' })
+  my_status: string | null;
+
+  @ApiProperty({ format: 'uuid', nullable: true })
+  my_attempt_id: string | null;
+
+  @ApiProperty({ example: 12, description: 'players who finished this daily (won or ran out of time)' })
+  finishers_count: number;
+}
+
+export class today_all_response {
+  @ApiProperty({ format: 'date', example: '2026-12-02' })
+  utc_date: string;
+
+  @ApiProperty({ type: [today_all_item], description: 'one item per theme, catalog order' })
+  items: today_all_item[];
 }
 
 // ---------- attempts ----------
@@ -70,6 +127,15 @@ export class create_attempt_request {
   @ApiProperty({ enum: attempt_modes, example: 'daily' })
   @IsIn(attempt_modes as unknown as string[])
   mode: (typeof attempt_modes)[number];
+
+  @ApiPropertyOptional({
+    enum: theme_ids,
+    default: 'general',
+    description: "daily: which of today's themed dailies (one ranked attempt per theme); practice: random verified pair of that theme",
+  })
+  @IsOptional()
+  @IsIn(theme_ids as unknown as string[], { message: theme_message })
+  theme?: string;
 }
 
 export class submit_move_request {
@@ -112,6 +178,12 @@ export class attempt_state {
 
   @ApiProperty({ enum: attempt_modes })
   mode: string;
+
+  @ApiProperty({ enum: theme_ids })
+  theme: string;
+
+  @ApiProperty({ example: 'Video games' })
+  theme_label: string;
 
   @ApiProperty({ enum: attempt_statuses })
   status: string;
@@ -169,6 +241,12 @@ export class attempt_result {
   @ApiProperty({ format: 'uuid' })
   attempt_id: string;
 
+  @ApiProperty({ enum: theme_ids })
+  theme: string;
+
+  @ApiProperty({ example: 'General' })
+  theme_label: string;
+
   @ApiProperty({ enum: ['won', 'lost', 'expired', 'abandoned'] })
   status: string;
 
@@ -225,6 +303,12 @@ export class leaderboard_response {
   @ApiProperty({ format: 'uuid', nullable: true })
   challenge_id: string | null;
 
+  @ApiProperty({ enum: theme_ids })
+  theme: string;
+
+  @ApiProperty({ example: 'General' })
+  theme_label: string;
+
   @ApiProperty({ type: [leaderboard_item] })
   items: leaderboard_item[];
 }
@@ -237,6 +321,12 @@ export class history_item {
 
   @ApiProperty({ enum: attempt_modes })
   mode: string;
+
+  @ApiProperty({ enum: theme_ids })
+  theme: string;
+
+  @ApiProperty({ example: 'General' })
+  theme_label: string;
 
   @ApiProperty({ enum: attempt_statuses })
   status: string;
@@ -309,6 +399,12 @@ export class replay_response {
 
   @ApiProperty({ enum: attempt_modes })
   mode: string;
+
+  @ApiProperty({ enum: theme_ids })
+  theme: string;
+
+  @ApiProperty({ example: 'General' })
+  theme_label: string;
 
   @ApiProperty({ enum: attempt_statuses.filter((status) => status !== 'active'), description: 'only finished attempts have a replay' })
   status: string;
